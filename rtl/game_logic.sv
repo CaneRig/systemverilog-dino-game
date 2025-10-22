@@ -1,0 +1,81 @@
+//`include "enumerations.sv"
+
+// module handling all game logic
+module game_logic #(
+    parameter   RENDER_WIDTH,
+                OBSTICLE_COUNT,
+                COORD_WIDTH,
+                SPEED_WIDTH,
+                COLLIDER_WIDTH
+) (
+    input i_clk, 
+    input i_rst,
+    input i_jump,
+    input i_crouch,
+
+    output[RENDER_WIDTH-1: 0] o_dino_render,
+    output[RENDER_WIDTH-1: 0][OBSTICLE_COUNT-1: 0] o_obsticles,
+    output e_game_state o_game_state
+);
+
+    // Game state controller
+    logic gameover;
+    e_game_state game_state;
+    
+    game_state_controller ins_gstate_ctrl(
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+        .i_gameover(gameover),
+
+        .o_state(game_state)
+    );
+    
+
+    // Player controller
+    logic[COORD_WIDTH-1: 0]      y;
+    logic[SPEED_WIDTH-1: 0]      speed;
+    logic[COLLIDER_WIDTH-1: 0]   dino_collider;
+    logic[RENDER_WIDTH-1: 0]     dino_renderer;
+
+    dino_controller#(
+        .COORD_WIDTH(COORD_WIDTH),
+        .SPEED_WIDTH(SPEED_WIDTH),
+        .RENDER_WIDTH(RENDER_WIDTH),
+        .COLLIDER_WIDTH(COLLIDER_WIDTH)
+    ) ins_dino_ctrl (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+        .i_jump(i_jump),
+        .i_crouch(i_crouch),
+        .i_state(game_state),
+
+        .o_ypos(y),
+        .o_speed(speed),
+        .o_render(dino_renderer),
+        .o_collision(dino_collider)
+    );
+    
+
+
+    // Obsticle generator
+    logic [COLLIDER_WIDTH-1: 0][OBSTICLE_COUNT-1: 0] obsticle_colliders;
+    logic [RENDER_WIDTH-1: 0][OBSTICLE_COUNT-1: 0]   obsticle_renderers;
+
+    collision_tester#(
+        .COLLIDER_WIDTH(COLLIDER_WIDTH),
+        .OBSTICLE_COUNT(OBSTICLE_COUNT)
+    ) i_coll_test (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+        .i_obsticles(obsticle_colliders),
+        .i_dino_collider(dino_collider),
+        .i_state(game_state),
+
+        .o_gameover(gameover)
+    );
+
+    // Module output
+    assign o_dino_render = dino_renderer;
+    assign o_obsticles = obsticle_renderers;
+    assign o_game_state = game_state;
+endmodule

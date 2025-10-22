@@ -12,7 +12,7 @@ module lcg_rand #(
     output[31: 0] value
 );
     logic[31: 0] seed = INIT;
-    wire[31: 0] next_seed;
+    logic[31: 0] next_seed;
 
     assign next_seed = seed * 32'(MULT) + 32'(INCR);
 

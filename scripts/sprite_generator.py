@@ -8,9 +8,9 @@ def generate_code(img: svimg.svimg) -> str:
 
 
     code = f'''
-module#(
+module image_template#(
     parameter COORD_WIDTH = 5
-) image_template (
+) (
     input[COORD_WIDTH-1: 0] i_x,
     input[COORD_WIDTH-1: 0] i_y,
 
@@ -20,17 +20,20 @@ module#(
     localparam WIDTH_WIDTH = {width};
     localparam HEIGHT_WIDTH = {height};
     localparam COLOR_WIDTH = {color_width};
-    
-    wire[COLOR_WIDTH-1: 0] tex_color;
-    wire tex_transp;
-    wire in_bounds;
 
-    assign in_bounds = (x < WIDTH_WIDTH) & (y < HEIGHT_WIDTH);
+    localparam WW_SZ = $clog2(WIDTH_WIDTH);
+    localparam HW_SZ = $clog2(HEIGHT_WIDTH);
+       
+    logic[COLOR_WIDTH-1: 0] tex_color;
+    logic tex_transp;
+    logic in_bounds;
+
+    assign in_bounds = (i_x < WIDTH_WIDTH) & (i_y < HEIGHT_WIDTH);
     assign o_transparency = in_bounds&tex_transp;
     assign o_color = tex_color;
 
-    assign tex_color = texture_map[i_x[WIDTH_WIDTH-1: 0]][i_y[HEIGHT_WIDTH-1: 0]];
-    assign tex_transp = transparency_map[i_x[WIDTH_WIDTH-1: 0]][i_y[HEIGHT_WIDTH-1: 0]];
+    assign tex_color = texture_map      [i_x[WW_SZ-1: 0]][i_y[HW_SZ-1: 0]];
+    assign tex_transp = transparency_map[i_x[WW_SZ-1: 0]][i_y[HW_SZ-1: 0]];
 
     /// Tex transparancy
 '''
@@ -39,27 +42,27 @@ module#(
     transparency = ''.join(map(lambda x: str(int(x)), map(lambda x: x!=0, img.pixels)))
 
     code += f'''
-    wire[WIDTH_WIDTH-1: 0][HEIGHT_WIDTH-1: 0] transparency_map = \'{{
-        {',\n        '.join([f'{width}\'b{''.join(str(int(img.pixels[x][y]==0)) for x in range(width))}' for y in range(height)])}
-    }};
+    logic[WIDTH_WIDTH-1: 0][HEIGHT_WIDTH-1: 0] transparency_map;
 '''
+    for x, line in enumerate(img.pixels):
+        code += f'''
+    assign transparency_map[{x}] = {width}'b{''.join(map(lambda x: '1' if (x != 0) else '0', line))};
+'''
+    code += '\n'*3
 
     def tobin(x: list[int]):
         ls = []
         for i in x:
             ls.append(f'(COLOR_WIDTH)\'({i})')
         return f'\'{{ {', '.join(ls)} }}'
-        pass
+        
     code += f'''
     /// Tex colour
-    wire[WIDTH_WIDTH-1: 0][HEIGHT_WIDTH-1: 0][COLOR_WIDTH-1:0] texture_map = \'{{'''
-        
-    for i in range(height):
-        pass
-
-    code += f'''
-    }};
-
+    logic[WIDTH_WIDTH-1: 0][HEIGHT_WIDTH-1: 0][COLOR_WIDTH-1:0] texture_map;
+'''
+    for x, line in enumerate(img.pixels):
+        code += f'''
+    assign texture_map[{x}] = '{{ {', '.join(map(lambda x: f'{color_width}\'d{max(0, x-1)}', line))} }};
 '''
     
     code += '''
