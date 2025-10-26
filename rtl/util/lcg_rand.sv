@@ -1,4 +1,4 @@
-// 32bit Linear congruential generator of random numbers
+// 32bit linear congruential generator of random numbers
 // next = ( curr * MULT + ICR ) mod 2**32
 module lcg_rand #(
     // Numerical Recipes ranqd1, Chapter 7.1, §An Even Quicker Generator, Eq. 7.1.6 parameters from Knuth and H. W. Lewis
@@ -16,7 +16,7 @@ module lcg_rand #(
 
     assign next_seed = seed * 32'(MULT) + 32'(INCR);
 
-    always_ff @( posedge clk ) begin
+    always_ff @(posedge clk) begin
         if(rst) 
             seed <= 32'(INIT);
         else
