@@ -1,5 +1,3 @@
-//`include "enumerations.sv"
-    
 module game_renderer #(
     parameter   RENDER_WIDTH,
                 OBSTICLE_COUNT,

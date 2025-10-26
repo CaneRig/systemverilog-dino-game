@@ -1,5 +1,3 @@
-//`include "enumerations.sv"
-
 module color_picker #(
     parameter COLOR_DEPTH
 ) (

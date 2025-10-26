@@ -1,5 +1,3 @@
-//`include "enumerations.sv"
-
 module game_state_controller(
     input i_clk,
     input i_rst,

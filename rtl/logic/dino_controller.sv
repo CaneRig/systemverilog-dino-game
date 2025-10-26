@@ -1,5 +1,3 @@
-//`include "enumerations.sv"
-
 module dino_controller#(
     parameter   COORD_WIDTH,    
                 SPEED_WIDTH,    

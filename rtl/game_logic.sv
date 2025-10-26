@@ -1,5 +1,3 @@
-//`include "enumerations.sv"
-
 // module handling all game logic
 module game_logic #(
     parameter   RENDER_WIDTH,

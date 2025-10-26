@@ -1,5 +1,3 @@
-//`include "enumerations.sv"
-
 module background_generator #(
     parameter   COORD_WIDTH,
                 RENDER_WIDTH,

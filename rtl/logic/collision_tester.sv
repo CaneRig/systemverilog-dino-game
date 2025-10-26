@@ -1,5 +1,3 @@
-//`include "enumerations.sv"
-
 module collision_tester #(
     parameter   COLLIDER_WIDTH,
                 OBSTICLE_COUNT,
