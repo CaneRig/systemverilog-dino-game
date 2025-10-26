@@ -12,17 +12,15 @@ module game#(
     output o_hs,
     output o_vs
 );
-
     localparam RENDER_WIDTH      = 5;          
     localparam OBSTICLE_COUNT    = 5;              
+    localparam COLLIDEDED_COUNT  = OBSTICLE_COUNT;              
     localparam COORD_WIDTH       = 5;          
     localparam DECOR_COUNT       = 5;          
-    localparam SCORE_DX          = 1;      
-    localparam SCORE_DY          = 1;      
-    localparam HISCORE_DX        = 1;          
-    localparam HISCORE_DY        = 1;          
     localparam SPEED_WIDTH       = 1;          
-    localparam COLLIDER_WIDTH    = 1;   
+    localparam COLLIDER_WIDTH    = COORD_WIDTH*4;   
+    localparam resolution_t ANCHOR   = '{x: 1, y: 1};
+    localparam resolution_t HIANCHOR = '{x: 1, y: 2};
 
     // Game reset 
     logic grst;
@@ -45,7 +43,7 @@ module game#(
 
     // Game logic
     logic[RENDER_WIDTH-1: 0] dino_renderer;
-    logic[RENDER_WIDTH-1: 0][OBSTICLE_COUNT-1: 0] obsticles_renderer;
+    logic[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] obsticles_renderer;
     e_game_state game_state;
 
     game_logic#(
@@ -53,7 +51,8 @@ module game#(
         .OBSTICLE_COUNT(OBSTICLE_COUNT),
         .COORD_WIDTH(COORD_WIDTH),
         .SPEED_WIDTH(SPEED_WIDTH),
-        .COLLIDER_WIDTH(COLLIDER_WIDTH)
+        .COLLIDER_WIDTH(COLLIDER_WIDTH),
+        .COLLIDEDED_COUNT(COLLIDEDED_COUNT)
     ) ins_logic (
         .i_clk(i_clk),
         .i_rst(grst),
@@ -72,15 +71,13 @@ module game#(
         .COLOR_DEPTH(COLOR_DEPTH),
         .COORD_WIDTH(COORD_WIDTH),
         .DECOR_COUNT(DECOR_COUNT),
-        .SCORE_DX(SCORE_DX),
-        .SCORE_DY(SCORE_DY),
-        .HISCORE_DX(HISCORE_DX),
-        .HISCORE_DY(HISCORE_DY)
+        .ANCHOR(ANCHOR),
+        .HIANCHOR(HIANCHOR)
     ) ins_renderer (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_dino(dino_renderer),
-        .i_obsticles(obsticle_renderer),
+        .i_obsticles(obsticles_renderer),
         .i_daytime(daytime),
         .i_score(score),
         .i_hiscore(hiscore),

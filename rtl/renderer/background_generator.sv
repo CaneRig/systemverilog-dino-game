@@ -12,7 +12,7 @@ module background_generator #(
     input e_daytime i_daytime,
 
     output[1: 0] o_background,
-    output[RENDER_WIDTH-1: 0][DECOR_COUNT-1: 0] o_decor
+    output[DECOR_COUNT-1: 0][RENDER_WIDTH-1: 0] o_decor
 );
     
 /// TODO: IMPLEMENT

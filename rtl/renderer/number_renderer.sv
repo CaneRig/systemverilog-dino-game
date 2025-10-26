@@ -1,7 +1,6 @@
 module number_renderer #(
-    parameter   COORD_WIDTH,
-                DX,
-                DY
+    parameter   int             COORD_WIDTH,
+                resolution_t    ANCHOR
 ) (
     input i_clk,
     input i_rst,

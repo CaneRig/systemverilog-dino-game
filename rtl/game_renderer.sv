@@ -6,15 +6,13 @@ module game_renderer #(
                 COLOR_DEPTH,
                 COORD_WIDTH,
                 DECOR_COUNT,
-                SCORE_DX,
-                SCORE_DY,
-                HISCORE_DX,
-                HISCORE_DY
+resolution_t    ANCHOR,
+resolution_t    HIANCHOR
 ) (
     input i_clk,
     input i_rst,
     input[RENDER_WIDTH-1: 0] i_dino,
-    input[RENDER_WIDTH-1: 0][OBSTICLE_COUNT-1: 0] i_obsticles,
+    input[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] i_obsticles,
     input e_daytime i_daytime,
     input[15: 0] i_score,
     input[15: 0] i_hiscore,
@@ -31,7 +29,7 @@ module game_renderer #(
     logic[COORD_WIDTH-1: 0] y;
 
     vga_signal_generator#(
-		  .COORD_WIDTH(COORD_WIDTH)
+        .COORD_WIDTH(COORD_WIDTH)
 	 ) ins_vga_sgen (
         .i_clk(i_clk),
         .i_rst(i_rst),
@@ -45,7 +43,7 @@ module game_renderer #(
 
     // Background generator
     logic[1: 0] background;
-    logic[RENDER_WIDTH-1: 0][DECOR_COUNT-1: 0] decorations;
+    logic[DECOR_COUNT-1: 0][RENDER_WIDTH-1: 0] decorations;
 
     background_generator#(
         .COORD_WIDTH(COORD_WIDTH),
@@ -93,8 +91,7 @@ module game_renderer #(
     logic score_valid;
 
     number_renderer#(
-        .DX(SCORE_DX),
-        .DY(SCORE_DY),
+        .ANCHOR(ANCHOR),
         .COORD_WIDTH(COORD_WIDTH)
     ) ins_score_rndr (
         .i_clk(i_clk),
@@ -114,11 +111,10 @@ module game_renderer #(
     logic hiscore_valid;
 
     number_renderer#(
-        .DX(HISCORE_DX),
-        .DY(HISCORE_DY),
+        .ANCHOR(HIANCHOR),
         .COORD_WIDTH(COORD_WIDTH)
     ) ins_hiscore_rndr (
-        .i_clk(clk),
+        .i_clk(i_clk),
         .i_rst(i_rst),
         .i_x(x),
         .i_y(y),

@@ -4,6 +4,7 @@
 module game_logic #(
     parameter   RENDER_WIDTH,
                 OBSTICLE_COUNT,
+                COLLIDEDED_COUNT,
                 COORD_WIDTH,
                 SPEED_WIDTH,
                 COLLIDER_WIDTH
@@ -14,7 +15,7 @@ module game_logic #(
     input i_crouch,
 
     output[RENDER_WIDTH-1: 0] o_dino_render,
-    output[RENDER_WIDTH-1: 0][OBSTICLE_COUNT-1: 0] o_obsticles,
+    output[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] o_obsticles,
     output e_game_state o_game_state
 );
 
@@ -58,13 +59,31 @@ module game_logic #(
 
 
     // Obsticle generator
-    logic [COLLIDER_WIDTH-1: 0][OBSTICLE_COUNT-1: 0] obsticle_colliders;
-    logic [RENDER_WIDTH-1: 0][OBSTICLE_COUNT-1: 0]   obsticle_renderers;
+    logic [COLLIDEDED_COUNT-1: 0][COLLIDER_WIDTH-1: 0] obsticle_colliders;
+    logic [OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0]   obsticle_renderers;
 
+    obsticle_generator#(
+        .COLLIDER_WIDTH(COLLIDER_WIDTH),
+        .RENDER_WIDTH(RENDER_WIDTH),
+        .COLLIDEDED_COUNT(COLLIDEDED_COUNT),
+        .OBSTICLE_COUNT(OBSTICLE_COUNT),
+        .SPEED_WIDTH(SPEED_WIDTH)
+    ) ins_obs_gen (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+        .i_speed(speed),
+        
+        .o_obsticles(obsticle_colliders),
+        .o_renderers(obsticle_renderers)
+    );
+
+
+    // Collision tester
     collision_tester#(
         .COLLIDER_WIDTH(COLLIDER_WIDTH),
-        .OBSTICLE_COUNT(OBSTICLE_COUNT)
-    ) i_coll_test (
+        .OBSTICLE_COUNT(COLLIDEDED_COUNT),
+        .COORD_WIDTH(COORD_WIDTH)
+    ) ins_coll_test (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_obsticles(obsticle_colliders),

@@ -5,4 +5,9 @@ typedef enum logic {
 
 typedef enum logic { 
     DAYTIME_NIGHT, DAYTIME_DAY
- } e_daytime;
+} e_daytime;
+
+typedef struct packed {
+    int x;
+    int y;
+} resolution_t;
