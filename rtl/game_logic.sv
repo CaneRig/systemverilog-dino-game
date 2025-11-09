@@ -14,11 +14,12 @@ module game_logic #(
 
     output[RENDER_WIDTH-1: 0] o_dino_render,
     output[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] o_obsticles,
-    output e_game_state o_game_state
+    output e_game_state o_game_state,
 );
 
     // Game state controller
     logic gameover;
+    logic paused;
     e_game_state game_state;
     
     game_state_controller ins_gstate_ctrl(
@@ -26,7 +27,8 @@ module game_logic #(
         .i_rst(i_rst),
         .i_gameover(gameover),
 
-        .o_state(game_state)
+        .o_state(game_state),
+        .o_paused(paused)
     );
     
 
@@ -46,7 +48,7 @@ module game_logic #(
         .i_rst(i_rst),
         .i_jump(i_jump),
         .i_crouch(i_crouch),
-        .i_state(game_state),
+        .i_paused(paused),
 
         .o_ypos(y),
         .o_speed(speed),
@@ -70,6 +72,7 @@ module game_logic #(
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_speed(speed),
+        .i_paused(paused),
         
         .o_obsticles(obsticle_colliders),
         .o_renderers(obsticle_renderers)

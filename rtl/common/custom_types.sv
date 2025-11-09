@@ -1,5 +1,5 @@
-typedef enum logic { 
-    GAME_RUNNING, GAME_GAMEOVER 
+typedef enum logic[1: 0] { 
+    GAME_RUNNING, GAME_GAMEOVER, GAME_IDLE 
 } e_game_state;
 
 
