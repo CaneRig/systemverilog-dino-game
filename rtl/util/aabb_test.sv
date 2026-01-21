@@ -1,26 +1,15 @@
 // idea from https://kishimotostudios.com/articles/aabb_collision/
-module aabb_test#(
-    parameter   COLLIDER_WIDTH,
-                COORD_WIDTH
-) (
+module aabb_test(
     input i_clk,
     input i_rst,
 
-    input[COLLIDER_WIDTH-1: 0] i_first,
-    input[COLLIDER_WIDTH-1: 0] i_second,
+    input[dino_config::COLLIDER_WIDTH-1: 0] i_first,
+    input[dino_config::COLLIDER_WIDTH-1: 0] i_second,
 
     output logic o_collide
 );
-    // unpacking
-    typedef struct packed {
-        logic[COORD_WIDTH-1: 0] min_x;
-        logic[COORD_WIDTH-1: 0] max_x;
-        logic[COORD_WIDTH-1: 0] min_y;
-        logic[COORD_WIDTH-1: 0] max_y;
-    } collider_t;
-
-    collider_t first;
-    collider_t second;
+    dino_config::collider_t first;
+    dino_config::collider_t second;
 
     assign first = i_first;
     assign second = i_second;

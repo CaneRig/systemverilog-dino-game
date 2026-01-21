@@ -1,16 +1,12 @@
-module background_generator #(
-    parameter   COORD_WIDTH,
-                RENDER_WIDTH,
-                DECOR_COUNT
-) (
+module background_generator(
     input i_clk,
     input i_rst,
-    input[COORD_WIDTH-1: 0] i_x,
-    input[COORD_WIDTH-1: 0] i_y,
+    input[dino_config::COORD_WIDTH-1: 0] i_x,
+    input[dino_config::COORD_WIDTH-1: 0] i_y,
     input e_daytime i_daytime,
 
     output[1: 0] o_background,
-    output[DECOR_COUNT-1: 0][RENDER_WIDTH-1: 0] o_decor
+    output[dino_config::DECOR_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0] o_decor
 );
     
 /// TODO: IMPLEMENT

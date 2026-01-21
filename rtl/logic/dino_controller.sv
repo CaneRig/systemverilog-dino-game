@@ -1,34 +1,30 @@
-module dino_controller#(
-    parameter   COORD_WIDTH,    
-                SPEED_WIDTH,    
-                RENDER_WIDTH,   
-                COLLIDER_WIDTH
-) (
+module dino_controller(
     input i_clk,
     input i_rst,
     input i_jump,
+	 input i_tick,
     input i_crouch,
     input i_paused,
     input i_gametick,
 
-    output [COORD_WIDTH-1: 0]    o_ypos,
-    output [SPEED_WIDTH-1: 0]    o_speed,
-    output [RENDER_WIDTH-1: 0]   o_render,
-    output [COLLIDER_WIDTH-1:0]  o_collision
+    output [dino_config::COORD_WIDTH-1: 0]    o_ypos,
+    output [dino_config::SPEED_WIDTH-1: 0]    o_speed,
+    output [dino_config::RENDER_WIDTH-1: 0]   o_render,
+    output [dino_config::COLLIDER_WIDTH-1:0]  o_collision
 );
 
 /// TODO: SET CONSTANTS
-    localparam logic[SPEED_WIDTH-1: 0] ACCELETAION = 3;
-    localparam logic[SPEED_WIDTH-1: 0] MAX_VELOCITY = 10;
+    localparam logic[dino_config::SPEED_WIDTH-1: 0] ACCELETAION = 3;
+    localparam logic[dino_config::SPEED_WIDTH-1: 0] MAX_VELOCITY = 10;
 
-    localparam logic[COORD_WIDTH-1: 0] INIITAL_JUMP_VELOCITY = 1;
-// localparam logic[COORD_WIDTH-1: 0] 
+    localparam logic[dino_config::COORD_WIDTH-1: 0] INIITAL_JUMP_VELOCITY = 1;
+// localparam logic[dino_config::COORD_WIDTH-1: 0] 
 
 /// TODO: IMPLEMENT
-    logic [COORD_WIDTH-1: 0] dino_y;
-    logic [SPEED_WIDTH-1: 0] speed;
+    logic [dino_config::COORD_WIDTH-1: 0] dino_y;
+    logic [dino_config::SPEED_WIDTH-1: 0] speed;
 
-    logic [COORD_WIDTH-1: 0] jump_velocity;
+    logic [dino_config::COORD_WIDTH-1: 0] jump_velocity;
 
     logic is_jumping;
     logic is_croutch;
@@ -66,9 +62,7 @@ module dino_controller#(
     end
 
     // speed logic
-    logic [COORD_WIDTH-1: 0] dino_y_next;
-    logic [SPEED_WIDTH-1: 0] speed_next;
-    logic [COORD_WIDTH-1: 0] jump_velocity;
+    logic [dino_config::SPEED_WIDTH-1: 0] speed_next;
 
     always_comb begin 
         if(speed < MAX_VELOCITY)
@@ -80,8 +74,8 @@ module dino_controller#(
     // jump logic
     logic is_jumping_next;
     logic speed_drop_next;
-    // logic [COORD_WIDTH-1: 0] 
-    logic [COORD_WIDTH-1: 0] dino_y_next;
+    logic [dino_config::COORD_WIDTH-1: 0] jump_velocity_next;
+    logic [dino_config::COORD_WIDTH-1: 0] dino_y_next;
 
     always_comb begin
         if(is_jumping) begin
@@ -104,9 +98,9 @@ module dino_controller#(
 
 
     // collider packing
-    pivot_collider#(
+    //pivot_collider#(
         
-    )
+    //)
 
 
 endmodule

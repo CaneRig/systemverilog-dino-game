@@ -1,26 +1,16 @@
-module game#(
-    parameter COLOR_DEPTH = 2
-) (
+module game 
+(
     input i_clk,
     input i_rst,
     input i_jump,
     input i_crouch,
 
-    output[COLOR_DEPTH-1: 0] o_r,
-    output[COLOR_DEPTH-1: 0] o_g,
-    output[COLOR_DEPTH-1: 0] o_b,
+    output[dino_config::COLOR_DEPTH-1: 0] o_r,
+    output[dino_config::COLOR_DEPTH-1: 0] o_g,
+    output[dino_config::COLOR_DEPTH-1: 0] o_b,
     output o_hs,
     output o_vs
 );
-    localparam RENDER_WIDTH      = 5;          
-    localparam OBSTICLE_COUNT    = 5;              
-    localparam COLLIDEDED_COUNT  = OBSTICLE_COUNT;              
-    localparam COORD_WIDTH       = 5;          
-    localparam DECOR_COUNT       = 5;          
-    localparam SPEED_WIDTH       = 1;          
-    localparam COLLIDER_WIDTH    = COORD_WIDTH*4;   
-    localparam resolution_t ANCHOR   = '{x: 1, y: 1};
-    localparam resolution_t HIANCHOR = '{x: 1, y: 2};
 
     // Game reset 
     logic grst;
@@ -42,18 +32,11 @@ module game#(
     );
 
     // Game logic
-    logic[RENDER_WIDTH-1: 0] dino_renderer;
-    logic[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] obsticles_renderer;
+    logic[dino_config::RENDER_WIDTH-1: 0] dino_renderer;
+    logic[dino_config::OBSTICLE_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0] obsticles_renderer;
     e_game_state game_state;
 
-    game_logic#(
-        .RENDER_WIDTH(RENDER_WIDTH),
-        .OBSTICLE_COUNT(OBSTICLE_COUNT),
-        .COORD_WIDTH(COORD_WIDTH),
-        .SPEED_WIDTH(SPEED_WIDTH),
-        .COLLIDER_WIDTH(COLLIDER_WIDTH),
-        .COLLIDEDED_COUNT(COLLIDEDED_COUNT)
-    ) ins_logic (
+    game_logic ins_logic (
         .i_clk(i_clk),
         .i_rst(grst),
         .i_jump(i_jump),
@@ -65,15 +48,7 @@ module game#(
     );
 
     // Game renderer
-    game_renderer#(
-        .RENDER_WIDTH(RENDER_WIDTH),
-        .OBSTICLE_COUNT(OBSTICLE_COUNT),
-        .COLOR_DEPTH(COLOR_DEPTH),
-        .COORD_WIDTH(COORD_WIDTH),
-        .DECOR_COUNT(DECOR_COUNT),
-        .ANCHOR(ANCHOR),
-        .HIANCHOR(HIANCHOR)
-    ) ins_renderer (
+    game_renderer ins_renderer (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_dino(dino_renderer),

@@ -1,12 +1,8 @@
-module collision_tester #(
-    parameter   COLLIDER_WIDTH,
-                OBSTICLE_COUNT,
-                COORD_WIDTH
-) (
+module collision_tester (
     input i_clk,
     input i_rst,
-    input[OBSTICLE_COUNT-1: 0][COLLIDER_WIDTH-1: 0] i_obsticles,
-    input[COLLIDER_WIDTH-1: 0] i_dino_collider,
+    input[dino_config::OBSTICLE_COUNT-1: 0][dino_config::COLLIDER_WIDTH-1: 0] i_obsticles,
+    input[dino_config::COLLIDER_WIDTH-1: 0] i_dino_collider,
     input e_game_state i_state,
 
     output logic o_gameover
@@ -25,19 +21,16 @@ module collision_tester #(
 
     // Colliding
     logic is_collided;
-    logic[OBSTICLE_COUNT-1: 0] collided;
+    logic[dino_config::OBSTICLE_COUNT-1: 0] collided;
 
     assign is_collided = |collided;
 
     genvar i;
     generate
-        for (i = 0; i < OBSTICLE_COUNT; ++i) begin : gen
+        for (i = 0; i < dino_config::OBSTICLE_COUNT; ++i) begin : gen
             
 
-            aabb_test#(
-                .COLLIDER_WIDTH(COLLIDER_WIDTH),
-                .COORD_WIDTH(COORD_WIDTH)
-            ) ins_aabb (
+            aabb_test ins_aabb (
                 .i_clk(i_clk),
                 .i_rst(i_rst),
 

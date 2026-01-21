@@ -8,11 +8,9 @@ def generate_code(img: svimg.svimg) -> str:
 
 
     code = f'''
-module image_template#(
-    parameter COORD_WIDTH = 5
-) (
-    input[COORD_WIDTH-1: 0] i_x,
-    input[COORD_WIDTH-1: 0] i_y,
+module image_template (
+    input[dino_config::COORD_WIDTH-1: 0] i_x,
+    input[dino_config::COORD_WIDTH-1: 0] i_y,
 
     output[COLOR_WIDTH-1: 0] o_color,
     output o_transparency
