@@ -1,40 +1,66 @@
 module game_state_controller(
     input i_clk,
     input i_rst,
+
+    input i_jump,
+    input i_duck,
+    input i_pause,
+
     input i_gameover,
-    input i_keydown,
 
-    output e_game_state o_state,
-    output o_paused
+    output game_state_t o_state,
+    output o_paused,
+    output o_session_rst
 );
+    // Delcaration of FSM
+    game_state_t current_state;
+    logic session_rst;
 
-    e_game_state next_state;
-    e_game_state current_state;
-
-    // track curent state
-    always_ff @(posedge i_clk) begin 
-        if(i_rst)
+    always_ff @ ( posedge i_rst ) begin
+        if (i_rst) begin
             current_state <= GAME_IDLE;
-        else
-            current_state <= next_state;
+            session_rst <= '0;
+        end else begin
+            current_state <= state_next;
+            session_rst <= session_rst_next & ~session_rst;
+        end
     end
 
-    assign o_state = current_state;
+    // FSM logic
+    game_state_t state_next;
+    game_state_t session_rst_next;
 
-    // compute next state
-    always_comb begin
-        next_state = current_state;
+    always_comb begin 
+        state_next = current_state;
+        session_rst_next = session_rst;
 
-        if(i_gameover)
-            next_state = GAME_GAMEOVER;
+        case (current_state)
+            GAME_IDLE: begin
+                if(i_jump | i_duck | i_pause) begin
+                    state_next = GAME_RUNNING;
+                end
+            end
+            GAME_PAUSED: begin
+                if(i_pause) begin
+                    state_next = GAME_RUNNING;
+                end
+            end
+            GAME_GAMEOVER: begin
+                if(i_jump | i_duck) begin
+                    state_next = GAME_RUNNING;
+                    session_rst_next = '1;
+                end
+            end
+            GAME_RUNNING: begin
+                if(i_pause) begin
+                    state_next = GAME_PAUSED;
+                end
 
-        if(current_state == GAME_IDLE && i_keydown)
-            next_state = GAME_RUNNING;
-    end
-
-    // test if game should be paused
-    always_comb begin
-        o_paused = current_state == GAME_GAMEOVER || current_state == GAME_IDLE;
+                if(i_gameover) begin
+                    state_next = GAME_GAMEOVER;
+                end
+            end
+        endcase
     end
 
 endmodule
