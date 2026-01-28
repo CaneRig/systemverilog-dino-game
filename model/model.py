@@ -216,7 +216,7 @@ class DinoController:
 
                 self.reached_min_height = True
 
-                self.end_jump()
+                # self.end_jump() # Maybe unused
 
                 if self.y <= 0:
                     state_next = self.resetx()
