@@ -8,8 +8,8 @@ module aabb_test(
 
     output logic o_collide
 );
-    dino_config::collider_t first;
-    dino_config::collider_t second;
+    dino_config::rect_t first;
+    dino_config::rect_t second;
 
     assign first = i_first;
     assign second = i_second;

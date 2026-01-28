@@ -8,7 +8,7 @@ module pivot_collider(
 );
 
 // Types
-    dino_config::collider_t collision;
+    dino_config::rect_t collision;
 
     assign o_collision = collision;
 

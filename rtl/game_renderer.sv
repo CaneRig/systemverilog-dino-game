@@ -3,7 +3,7 @@ module game_renderer (
     input i_rst,
     input[dino_config::RENDER_WIDTH-1: 0] i_dino,
     input[dino_config::OBSTICLE_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0] i_obsticles,
-    input e_daytime i_daytime,
+    input daytime_t i_daytime,
     input[15: 0] i_score,
     input[15: 0] i_hiscore,
 

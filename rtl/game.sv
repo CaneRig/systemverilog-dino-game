@@ -3,7 +3,7 @@ module game
     input i_clk,
     input i_rst,
     input i_jump,
-    input i_crouch,
+    input i_duck,
 
     output[dino_config::COLOR_DEPTH-1: 0] o_r,
     output[dino_config::COLOR_DEPTH-1: 0] o_g,
@@ -14,12 +14,12 @@ module game
 
     // Game reset 
     logic grst;
-    assign grst = i_rst | ((i_jump | i_crouch) & (game_state == GAME_GAMEOVER));
+    assign grst = i_rst | ((i_jump | i_duck) & (game_state == GAME_GAMEOVER));
 
     // Score counter
     logic[15: 0] score;
     logic[15: 0] hiscore;
-    e_daytime daytime = DAYTIME_DAY;
+    daytime_t daytime = DAYTIME_DAY;
 
     score_counter ins_score(
         .i_clk(i_clk),
@@ -34,13 +34,13 @@ module game
     // Game logic
     logic[dino_config::RENDER_WIDTH-1: 0] dino_renderer;
     logic[dino_config::OBSTICLE_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0] obsticles_renderer;
-    e_game_state game_state;
+    game_state_t game_state;
 
     game_logic ins_logic (
         .i_clk(i_clk),
         .i_rst(grst),
         .i_jump(i_jump),
-        .i_crouch(i_crouch),
+        .i_duck(i_duck),
 
         .o_dino_render(dino_renderer),
         .o_obsticles(obsticles_renderer),

@@ -1,10 +1,10 @@
 typedef enum logic[1: 0] { 
-    GAME_RUNNING, GAME_GAMEOVER, GAME_IDLE 
-} e_game_state;
+    GAME_IDLE, GAME_RUNNING, GAME_GAMEOVER, GAME_PAUSED
+} game_state_t;
 
 typedef enum logic { 
     DAYTIME_NIGHT, DAYTIME_DAY
-} e_daytime;
+} daytime_t;
 
 typedef struct packed {
     int x;
