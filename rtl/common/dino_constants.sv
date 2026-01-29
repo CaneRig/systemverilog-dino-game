@@ -6,6 +6,7 @@ package dino_constants
     localparam logic[SPEED_WIDTH-1: 0] SPEED_DROP_COEFFICIENT = 3 * MANTISSA;
     localparam logic[SPEED_WIDTH-1: 0] INITIAL_SPEED = 5 * MANTISSA; 
     localparam logic[SPEED_WIDTH-1: 0] ACCELERATION = MANTISSA / 8; // 1/8
+    localparam logic[SPEED_WIDTH-1: 0] MAX_SPEED = MANTISSA * 13; // 1/8
     
     // Jump related constants
     localparam logic[COORD_WIDTH-1: 0] INTIAL_JUMP_VELOCITY = 8 * MANTISSA;

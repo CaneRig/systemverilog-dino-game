@@ -148,8 +148,6 @@ module dino_controller(
         .o_sum(speed_next)
     );
 
-    /// TODO: output: render, 
-
     /// Dimention output
     logic[COORD_WIDTH-1: 0] dino_height;
     localparam dino_width = dino_constants::DINO_STANDING.width;
