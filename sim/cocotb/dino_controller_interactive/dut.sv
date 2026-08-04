@@ -37,7 +37,7 @@ module dut (
     output logic [31:0] o_cfg_max_speed
 );
 
-    dino_controller u_dut (
+    dino_controller ins_dut (
         .i_clk       (i_clk),
         .i_rst       (i_rst),
         .i_jump      (i_jump),
