@@ -1,8 +1,5 @@
-import pygame as pg
 import random as rnd
 from dataclasses import dataclass
-pg.init()
-pg.font.init()
 
 TARGET_FPS = 60
 WIDTH, HEIGHT = 320, 240
@@ -14,7 +11,7 @@ SPEED_DROP_COEFFICIENT = 3
 INITIAL_JUMP_VELOCITY = 8
 INITIAL_SPEED = 5
 MAX_SPEED = 13
-ACCELERATION = 0.001
+ACCELERATION = 1/64
 GRAVITY = -0.6 
 MIN_JUMP_HEIGHT = 50 * SCALE_FACTOR
 MAX_JUMP_HEIGHT = 140 * SCALE_FACTOR
@@ -155,9 +152,6 @@ def get_max_obs_by_speed(speed: int) -> int:
         i+=1
     return i
 
-screen = pg.display.set_mode((WIDTH, HEIGHT))
-pg.display.set_caption("Chrome Dino - Pygame")
-clock = pg.time.Clock()
 
 class DinoController:
     state: str = 'R' # RSDJ
@@ -314,90 +308,99 @@ class ObsticleGenerator:
             self.obstacles.append(new_obs)
             print(f'Add new: {OBSTACLES[new_obs.ob_id].name}@{OBSTACLES[new_obs.ob_id].size}')
 
+if __name__ == '__main__':
+    import pygame as pg
 
-obsticle_controller = ObsticleGenerator()
-dino = DinoController()
-g_controller = GameStateController()
+    pg.init()
+    pg.font.init()
 
-def update(key_jump, key_duck, key_pause) -> None:
-    g_controller.update(key_jump, key_duck, key_pause)
-    if g_controller.o_play_game:
-        obsticle_controller.update(dino.speed, 1)
-        dino.update(key_jump, key_duck)
+    screen = pg.display.set_mode((WIDTH, HEIGHT))
+    pg.display.set_caption("Chrome Dino - Pygame")
+    clock = pg.time.Clock()
 
-def draw_text(text: str, position: tuple[int, int], size: int):
-    font = pg.font.SysFont(None, size)
-    surface = font.render(text, False, (0,0,0))
-    screen.blit(surface, position)
+    obsticle_controller = ObsticleGenerator()
+    dino = DinoController()
+    g_controller = GameStateController()
 
-def draw():
-    # Draw playing area
-    pg.draw.rect(screen, WHITE_COLOR, pg.Rect(0, HEIGHT - DRAW_REGION_BEGIN - DRAW_REGION_HEIGHT, WIDTH, DRAW_REGION_HEIGHT))
+    def update(key_jump, key_duck, key_pause) -> None:
+        g_controller.update(key_jump, key_duck, key_pause)
+        if g_controller.o_play_game:
+            obsticle_controller.update(dino.speed, 1)
+            dino.update(key_jump, key_duck)
 
-    # Draw obstacles
-    # print('\n'*10)
-    for i in obsticle_controller.obstacles:
-        spr_id = OBSTACLES[i.ob_id].sprite_id
-        o_y = OBSTACLES[i.ob_id].y
-        o_x = i.x
-        for _cnt, r in enumerate(RENDERERS[spr_id][0]):
-            dx, dy, w, h = r
-            y = dy+o_y
-            x = dx+o_x
-            obs_dimention = (w, h)
-            obs_position = (x, DRAW_REGION_BEGIN + DRAW_REGION_HEIGHT - y - obs_dimention[1])
+    def draw_text(text: str, position: tuple[int, int], size: int):
+        font = pg.font.SysFont(None, size)
+        surface = font.render(text, False, (0,0,0))
+        screen.blit(surface, position)
 
-            pg.draw.rect(screen, ENTITY_COLOR_S[_cnt], pg.Rect(*obs_position, *obs_dimention))
-            # print(f'Drawing rect: {i}')
+    def draw():
+        # Draw playing area
+        pg.draw.rect(screen, WHITE_COLOR, pg.Rect(0, HEIGHT - DRAW_REGION_BEGIN - DRAW_REGION_HEIGHT, WIDTH, DRAW_REGION_HEIGHT))
 
-    # Draw the player
-    dino_resolution = DRAW_DINO_RESOLUTION_DUCK if dino.ducking else DRAW_DINO_RESOLUTION 
-    dino_x, dino_y = DINO_X, DRAW_REGION_BEGIN + DRAW_REGION_HEIGHT - dino.y - dino_resolution[1]
+        # Draw obstacles
+        # print('\n'*10)
+        for i in obsticle_controller.obstacles:
+            spr_id = OBSTACLES[i.ob_id].sprite_id
+            o_y = OBSTACLES[i.ob_id].y
+            o_x = i.x
+            for _cnt, r in enumerate(RENDERERS[spr_id][0]):
+                dx, dy, w, h = r
+                y = dy+o_y
+                x = dx+o_x
+                obs_dimention = (w, h)
+                obs_position = (x, DRAW_REGION_BEGIN + DRAW_REGION_HEIGHT - y - obs_dimention[1])
 
-    pg.draw.rect(screen, ENTITY_COLOR, pg.Rect(dino_x, dino_y, *dino_resolution))
+                pg.draw.rect(screen, ENTITY_COLOR_S[_cnt], pg.Rect(*obs_position, *obs_dimention))
+                # print(f'Drawing rect: {i}')
 
-    if g_controller.state == 'P':
-        draw_text("PAUSED", (WIDTH//2 - WIDTH // 5, HEIGHT//2 - HEIGHT//8), HEIGHT//5)
-    if g_controller.state == 'G':
-        draw_text("GAME OVER", (WIDTH//2 - WIDTH // 5, HEIGHT//2 - HEIGHT//8), HEIGHT//5)
+        # Draw the player
+        dino_resolution = DRAW_DINO_RESOLUTION_DUCK if dino.ducking else DRAW_DINO_RESOLUTION 
+        dino_x, dino_y = DINO_X, DRAW_REGION_BEGIN + DRAW_REGION_HEIGHT - dino.y - dino_resolution[1]
 
-def game_loop():
-    frame_id = 0
-    running = True
+        pg.draw.rect(screen, ENTITY_COLOR, pg.Rect(dino_x, dino_y, *dino_resolution))
 
-    key_jump, key_duck, key_pause = False, False, False
+        if g_controller.state == 'P':
+            draw_text("PAUSED", (WIDTH//2 - WIDTH // 5, HEIGHT//2 - HEIGHT//8), HEIGHT//5)
+        if g_controller.state == 'G':
+            draw_text("GAME OVER", (WIDTH//2 - WIDTH // 5, HEIGHT//2 - HEIGHT//8), HEIGHT//5)
 
-    while running:
-        for event in pg.event.get():
-            if event.type == pg.QUIT:
-                running = False
-                break
-            # Handle input
-            if event.type in [pg.KEYDOWN, pg.KEYUP]:
-                value = event.type == pg.KEYDOWN 
-                match(event.key):
-                    case pg.K_UP:
-                        key_jump = value
-                    case pg.K_DOWN:
-                        key_duck = value
-                    case pg.K_ESCAPE:
-                        key_pause = value
-        
-        # Clear screeen
-        screen.fill(BLACK_COLOR)
-        # screen.fill(WHITE_COLOR)
+    def game_loop():
+        frame_id = 0
+        running = True
 
-        # Update logic
-        update(key_jump, key_duck, key_pause)
+        key_jump, key_duck, key_pause = False, False, False
 
-        # Draw region
-        draw()
+        while running:
+            for event in pg.event.get():
+                if event.type == pg.QUIT:
+                    running = False
+                    break
+                # Handle input
+                if event.type in [pg.KEYDOWN, pg.KEYUP]:
+                    value = event.type == pg.KEYDOWN 
+                    match(event.key):
+                        case pg.K_UP:
+                            key_jump = value
+                        case pg.K_DOWN:
+                            key_duck = value
+                        case pg.K_ESCAPE:
+                            key_pause = value
+            
+            # Clear screeen
+            screen.fill(BLACK_COLOR)
+            # screen.fill(WHITE_COLOR)
 
-        # Pygame calls
-        frame_id += 1
-        pg.display.set_caption(f"Chrome Dino: {frame_id}")
-        pg.display.flip()
-        clock.tick(TARGET_FPS)
-    pg.quit()
+            # Update logic
+            update(key_jump, key_duck, key_pause)
 
-game_loop()
+            # Draw region
+            draw()
+
+            # Pygame calls
+            frame_id += 1
+            pg.display.set_caption(f"Chrome Dino: {frame_id}")
+            pg.display.flip()
+            clock.tick(TARGET_FPS)
+        pg.quit()
+
+    game_loop()
