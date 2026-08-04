@@ -1,11 +1,13 @@
-module gametick_generator(
+module gametick_generator
+    import dino_pkg::*;
+(
     input i_clk, 
     input i_rst,
 
     output o_tick
 );
     // Parameters
-    localparam TICK_COUNTER_VALUE = dino_config::CLOCK_HS / dino_config::TARGET_GAMETICK_HZ;
+    localparam TICK_COUNTER_VALUE = CLOCK_HS / TARGET_GAMETICK_HZ;
     localparam TICK_COUNTER_WIDTH = $clog2(TICK_COUNTER_VALUE) + 1;
 
     // Counter

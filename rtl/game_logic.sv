@@ -1,5 +1,7 @@
 // module handling all game logic
-module game_logic (
+module game_logic 
+    import dino_pkg::*;
+(
     input i_clk, 
     input i_rst,
 
@@ -7,8 +9,8 @@ module game_logic (
     input i_duck,
     input i_pause,
 
-    output[dino_config::RENDER_WIDTH-1: 0] o_dino_render,
-    output[dino_config::OBSTICLE_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0] o_obsticles,
+    output[RENDER_WIDTH-1: 0] o_dino_render,
+    output[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] o_obsticles,
     output game_state_t o_game_state
 );
 
@@ -27,6 +29,7 @@ module game_logic (
     logic gameover;
     logic mode_flip_rst; // reset signal for game logic
     logic ticks_paused;
+	 logic game_rst;
     game_state_t game_state;
     
     game_state_controller ins_gstate_ctrl(
@@ -46,15 +49,15 @@ module game_logic (
 
     // Computing wires
     assign gametick = raw_gametick & ~ticks_paused;
-    assign game_rst = rst | mode_flip_rst;
+    assign game_rst = i_rst | mode_flip_rst;
     assign gameover = game_state == GAME_GAMEOVER;
     
 
     // Player controller
-    logic[dino_config::COORD_WIDTH-1: 0]      y;
-    logic[dino_config::SPEED_WIDTH-1: 0]      speed;
-    logic[dino_config::COLLIDER_WIDTH-1: 0]   dino_collider;
-    logic[dino_config::RENDER_WIDTH-1: 0]     dino_renderer;
+    logic[COORD_WIDTH-1: 0]      y;
+    logic[SPEED_WIDTH-1: 0]      speed;
+    logic[COLLIDER_WIDTH-1: 0]   dino_collider;
+    logic[RENDER_WIDTH-1: 0]     dino_renderer;
 
     dino_controller ins_dino_ctrl (
         .i_clk(i_clk),
@@ -71,15 +74,15 @@ module game_logic (
     );
     
     // Obsticle generator
-    logic [dino_config::COLLIDEDED_COUNT-1: 0][dino_config::COLLIDER_WIDTH-1: 0] obsticle_colliders;
-    logic [dino_config::OBSTICLE_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0]   obsticle_renderers;
-    logic [dino_config::OBSTICLE_COUNT-1: 0] valid_obsticles;
+    logic [COLLIDEDED_COUNT-1: 0][COLLIDER_WIDTH-1: 0] obsticle_colliders;
+    logic [OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0]   obsticle_renderers;
+    logic [OBSTICLE_COUNT-1: 0] valid_obsticles;
 
     obsticle_generator ins_obs_gen (
         .i_clk(i_clk),
         .i_rst(game_rst),
         .i_speed(speed),
-        .i_paused(paused),
+        .i_paused(ticks_paused),
         
         .o_obsticles(obsticle_colliders),
         .o_obsticles_valid(valid_obsticles),

@@ -1,16 +1,18 @@
 module game 
+    import dino_pkg::*;
 (
     input i_clk,
     input i_rst,
     input i_jump,
     input i_duck,
 
-    output[dino_config::COLOR_DEPTH-1: 0] o_r,
-    output[dino_config::COLOR_DEPTH-1: 0] o_g,
-    output[dino_config::COLOR_DEPTH-1: 0] o_b,
+    output[COLOR_DEPTH-1: 0] o_r,
+    output[COLOR_DEPTH-1: 0] o_g,
+    output[COLOR_DEPTH-1: 0] o_b,
     output o_hs,
     output o_vs
 );
+    game_state_t game_state;
 
     // Game reset 
     logic grst;
@@ -32,9 +34,8 @@ module game
     );
 
     // Game logic
-    logic[dino_config::RENDER_WIDTH-1: 0] dino_renderer;
-    logic[dino_config::OBSTICLE_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0] obsticles_renderer;
-    game_state_t game_state;
+    logic[RENDER_WIDTH-1: 0] dino_renderer;
+    logic[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] obsticles_renderer;
 
     game_logic ins_logic (
         .i_clk(i_clk),

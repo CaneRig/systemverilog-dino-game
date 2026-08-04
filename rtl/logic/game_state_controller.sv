@@ -1,4 +1,6 @@
-module game_state_controller(
+module game_state_controller
+    import dino_pkg::*;
+(
     input i_clk,
     input i_rst,
 

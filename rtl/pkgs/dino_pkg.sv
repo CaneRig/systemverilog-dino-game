@@ -1,0 +1,114 @@
+// =============================================================================
+//  dino_pkg.sv
+//
+//  Single package holding everything that used to live in dino_types.sv,
+//  dino_config.sv and dino_constants.sv. Those three files are now obsolete
+//  and must be removed from the source list.
+//
+//  Declaration order matters inside a package: a name must be declared before
+//  it is used, so the sections below run types -> config -> derived -> constants.
+// =============================================================================
+package dino_pkg;
+
+    // -------------------------------------------------------------------------
+    // Basic types
+    // -------------------------------------------------------------------------
+    typedef enum logic[1: 0] {
+        GAME_IDLE, GAME_RUNNING, GAME_GAMEOVER, GAME_PAUSED
+    } game_state_t;
+
+    typedef enum logic {
+        DAYTIME_NIGHT, DAYTIME_DAY
+    } daytime_t;
+
+    typedef struct packed {
+        int x;
+        int y;
+    } resolution_t;
+
+    typedef struct packed {
+        int initial_jump_velocity;
+        int initial_speed;
+        int acceleration;
+        int max_speed;
+    } config_t;
+
+    // -------------------------------------------------------------------------
+    // Configuration
+    // -------------------------------------------------------------------------
+    // Clock settings
+    localparam CLOCK_HS = 10*10**6;
+    localparam TARGET_GAMETICK_HZ = 60;
+
+    // FXP Settings
+    localparam FRACTIONAL_PART_WIDTH = 6;
+    localparam MANTISSA = 1<<FRACTIONAL_PART_WIDTH;
+
+    localparam COLOR_DEPTH = 2;
+    localparam TEXTURE_WIDTH = 5;
+
+    // Coordinates are represented using fixed-point number,
+    // where fractional size is `FRACTIONAL_PART_WIDTH`
+    localparam SPEED_WIDTH       = 5 + FRACTIONAL_PART_WIDTH;
+    localparam COORD_WIDTH       = 8 + FRACTIONAL_PART_WIDTH;
+
+    localparam RENDER_WIDTH      = TEXTURE_WIDTH + 2*COORD_WIDTH;
+    localparam OBSTICLE_COUNT    = 5;
+    localparam COLLIDEDED_COUNT  = OBSTICLE_COUNT;
+    localparam DECOR_COUNT       = 5;
+    localparam COLLIDER_WIDTH    = COORD_WIDTH*4 + 1;
+    localparam resolution_t ANCHOR   = '{x: 1, y: 1};
+    localparam resolution_t HIANCHOR = '{x: 1, y: 2};
+
+    // -------------------------------------------------------------------------
+    // Derived types (depend on the widths above)
+    // -------------------------------------------------------------------------
+    typedef struct packed {
+        logic[COORD_WIDTH-1: 0] min_x;
+        logic[COORD_WIDTH-1: 0] max_x;
+        logic[COORD_WIDTH-1: 0] min_y;
+        logic[COORD_WIDTH-1: 0] max_y;
+    } rect_t;
+
+    typedef enum logic[TEXTURE_WIDTH-1: 0] {
+        TEX_DINO_IDLE1, TEX_DINO_RUN, TEX_DINO_IDLE, TEX_DINO_DUCK,
+        TEX_CACTUS_LARGE_1, TEX_CACTUS_LARGE_2, TEX_CACTUS_LARGE_3,
+        TEX_CACTUS_SMALL_1, TEX_CACTUS_SMALL_2,
+        TEX_PTERODACTYL
+    } texture_t;
+
+    // Total width is RENDER_WIDTH = TEXTURE_WIDTH + 2*COORD_WIDTH
+    typedef struct packed {
+        logic[TEXTURE_WIDTH-1: 0] texture;
+        logic[COORD_WIDTH-1: 0]   x;
+        logic[COORD_WIDTH-1: 0]   y;
+    } renderer_t;
+
+    typedef struct packed {
+        logic[COORD_WIDTH-1: 0] width;
+        logic[COORD_WIDTH-1: 0] height;
+    } dimention_t;
+
+    // -------------------------------------------------------------------------
+    // Game constants
+    // -------------------------------------------------------------------------
+    localparam logic[COORD_WIDTH-1: 0] DINO_X_POS = 10;
+
+    // Speed related constants
+    localparam logic[SPEED_WIDTH-1: 0] SPEED_DROP_COEFFICIENT = 3 * MANTISSA;
+    localparam logic[SPEED_WIDTH-1: 0] INITIAL_SPEED = 5 * MANTISSA;
+    localparam logic[SPEED_WIDTH-1: 0] ACCELERATION = MANTISSA / 64; // 1/8
+    localparam logic[SPEED_WIDTH-1: 0] MAX_SPEED = MANTISSA * 13;
+
+    // Jump related constants
+    localparam logic[COORD_WIDTH-1: 0] INTIAL_JUMP_VELOCITY = 8 * MANTISSA;
+    localparam logic signed[COORD_WIDTH-1: 0] DROP_VELOCITY = MANTISSA * 8 / 3; // 8/3
+    localparam logic signed[COORD_WIDTH-1: 0] GRAVITY = ~(COORD_WIDTH)'(MANTISSA * 6 / 10); // 0.6
+    localparam logic[COORD_WIDTH-1: 0] MIN_JUMP_HEIGHT = MANTISSA * 80 /3; // 80/3
+    localparam logic[COORD_WIDTH-1: 0] MAX_JUMP_HEIGHT = MANTISSA * 224 / 3; // 224/3
+
+    // Dino dimentions
+    localparam dimention_t DIM_DINO_STANDING = '{width: 20, height: 21};
+    localparam dimention_t DIM_DINO_DUCK     = '{width: 20, height: 10};
+
+endpackage

@@ -1,31 +1,43 @@
-module dino_controller(
+module dino_controller
+    import dino_pkg::*;
+(
     input i_clk,
     input i_rst,
     input i_jump,
     input i_duck,
     input i_tick, // Game tick
 
-    output [dino_config::COORD_WIDTH-1: 0]    o_ypos,
-    output [dino_config::SPEED_WIDTH-1: 0]    o_speed,
-    output [dino_config::COLLIDER_WIDTH-1:0]  o_collision,
-    output [dino_config::RENDER_WIDTH-1:0]    o_render
+    output logic [COORD_WIDTH-1: 0]    o_ypos,
+    output logic [SPEED_WIDTH-1: 0]    o_speed,
+    output logic [COLLIDER_WIDTH-1:0]  o_collision,
+    output logic [RENDER_WIDTH-1:0]    o_render,
+    output logic signed [COORD_WIDTH-1: 0] o_yvel, ///////DEBUG
+    output logic[10: 0] o_debug ///////DEBUG
 );
 
     /// Types
     typedef enum logic[1:0] { DINO_RUN, DINO_JUMP, DINO_DUCK, DINO_DROP } dino_state_t;
-    
+
     /// Declaration
     // Registers
-    logic[dino_config::SPEED_WIDTH-1: 0]    speed;
-    logic[dino_config::COORD_WIDTH-1: 0]    y; // y positions
-    logic[dino_config::COORD_WIDTH-1: 0]    v; // vertical velocity
-    dino_state_t                            current_state;
-    logic                                   reached_min_height;
-    logic                                   ducking;
+    logic[SPEED_WIDTH-1: 0]    speed;
+    logic signed[COORD_WIDTH-1: 0]    y; // y positions
+    logic signed[COORD_WIDTH-1: 0]    v; // vertical velocity
+    dino_state_t               current_state;
+    logic                      reached_min_height;
+    logic                      ducking;
 
-    always_ff @( posedge i_clk ) begin : blockName
-        if(rst) begin // reset
-            speed <= dino_constants::INITIAL_SPEED;
+    // Register next values 
+    logic[SPEED_WIDTH-1: 0]    speed_next;
+    logic signed[COORD_WIDTH-1: 0]    y_next; // y positions
+    logic signed[COORD_WIDTH-1: 0]    v_next; // vertical velocity
+    dino_state_t               state_next;
+    logic                      reached_min_height_next;
+    logic                      ducking_next;
+
+    always_ff @( posedge i_clk ) begin
+        if(i_rst) begin // reset
+            speed <= INITIAL_SPEED;
             y <= '0;
             v <= '0;
             current_state <= DINO_RUN;
@@ -45,55 +57,57 @@ module dino_controller(
     assign o_ypos = y;
     assign o_speed = speed;
 
-    // Register next values
-    logic[dino_config::SPEED_WIDTH-1: 0]    speed_next;
-    logic[dino_config::COORD_WIDTH-1: 0]    y_next; // y positions
-    logic[dino_config::COORD_WIDTH-1: 0]    v_next; // vertical velocity
-    dino_state_t                            state_next;
-    logic                                   reached_min_height_next;
-    logic                                   ducking_next;
+    // Widened product for the drop-step calculation. Doing this inline as
+    // `(v * SPEED_DROP_COEFFICIENT) >> FRACTIONAL_PART_WIDTH` silently truncates
+    // the product to COORD_WIDTH bits *before* the shift, which throws away the
+    // integer part of the result.
+    localparam int PROD_WIDTH = COORD_WIDTH + SPEED_WIDTH;
+    logic signed [PROD_WIDTH-1:0] drop_step;
+    assign drop_step = (PROD_WIDTH'($signed(v)) * PROD_WIDTH'($signed(SPEED_DROP_COEFFICIENT))) >>> FRACTIONAL_PART_WIDTH;   // arithmetic shift
 
     /// FSM LOGIC
     always_comb begin
         state_next = current_state;
         v_next = v;
+        y_next = y;
+        reached_min_height_next = reached_min_height;
         ducking_next = ducking;
 
         case(current_state)
             DINO_RUN: begin
                     if(i_jump) begin // goto jump state & set initial jump velocity
-                        v_next = dino_constants::INITIAL_JUMP_VELOCITY - speed/10;
+                        v_next = INTIAL_JUMP_VELOCITY - speed/10;
                         state_next = DINO_JUMP;
                     end
                     if(i_duck) begin // goto ducking state
-                        state_next = DINO_DROP;
+                        state_next = DINO_DUCK;
                     end
                 end
             DINO_JUMP:begin
                     // update varrables
                     y_next = y + v;
-                    v_next = v + dino_constants::GRAVITY;
+                    v_next = v + GRAVITY;
 
                     // Test if we reached min jump height
-                    if(y >= dino_constants::MIN_JUMP_HEIGHT) begin // TEST: COMPARISON SYNTHSIS CORRECTNESS
+                    if(y_next >= MIN_JUMP_HEIGHT) begin // TEST: COMPARISON SYNTHSIS CORRECTNESS
                         reached_min_height_next = '1;
                     end
 
                     // We stopped jumping or reached maximum height
-                    if(~i_jump || y > dino_constants::MAX_JUMP_HEIGHT) begin // TEST: COMPARISON SYNTHSIS CORRECTNESS
+                    if(~i_jump || y_next >= MAX_JUMP_HEIGHT) begin // TEST: COMPARISON SYNTHSIS CORRECTNESS
                         // stop jumping
-                        if(reached_min_height && (v > dino_constants::DROP_VELOCITY)) begin
-                            v = dino_constants::DROP_VELOCITY;
+                        if(reached_min_height_next && (v_next > DROP_VELOCITY)) begin
+                            v_next = DROP_VELOCITY;
                         end
                     end
-                    
+
                     if(i_duck) begin // goto droping state
                         state_next = DINO_DROP;
                         v_next = '0;
                     end
 
                     // Test if we landed
-                    if(y <= 0) begin // TEST: COMPARISON SYNTHSIS CORRECTNESS
+                    if(y_next <= 0) begin // TEST: COMPARISON SYNTHSIS CORRECTNESS
                         // Forget everything about last jump
                         y_next = '0;
                         v_next = '0;
@@ -103,7 +117,7 @@ module dino_controller(
                             state_next = DINO_DUCK;
                         end else begin
                             state_next = DINO_RUN;
-                        end 
+                        end
                     end
                 end
             DINO_DUCK:begin
@@ -114,58 +128,59 @@ module dino_controller(
                 end
             DINO_DROP:begin
                     // Update metrics
-                    y_next = y + v;
-                    v_next = v + dino_constants::GRAVITY;
+                    y_next = y + COORD_WIDTH'(drop_step);
+                    v_next = v + GRAVITY;
 
                     // We assume that minimum height is reached
                     reached_min_height_next = '1;
 
                     // Test if landed
-                    if(y <= 0) begin // TEST: COMPARISON SYNTHSIS CORRECTNESS
+                    if(y_next <= 0) begin // TEST: COMPARISON SYNTHSIS CORRECTNESS
                         // Forget everything about last jump
                         y_next = '0;
                         v_next = '0;
                         reached_min_height_next = '0;
 
-                        if(i_duck) begin
+                        if(i_duck) begin // start ducking
                             state_next = DINO_DUCK;
-                        end else begin
+                        end else begin // stop ducking
                             state_next = DINO_RUN;
-                        end 
+                        end
                     end
                 end
+            default: ; // all outputs already hold their default assignments
         endcase
     end
 
     // Speed increace logic
     add_saturation#(
-        .WIDTH(dino_config::SPEED_WIDTH),
+        .WIDTH(SPEED_WIDTH),
         .MIN_VALUE(0),
-        .MAX_VALUE(dino_constants::MAX_SPEED)
+        .MAX_VALUE(MAX_SPEED)
     ) ins_speed_adder (
         .i_a(speed),
-        .i_b(dino_constants::ACCELERATION),
+        .i_b(ACCELERATION),
         .o_sum(speed_next)
     );
 
     /// Dimention output
     logic[COORD_WIDTH-1: 0] dino_height;
-    localparam dino_width = dino_constants::DINO_STANDING.width;
+    localparam logic[COORD_WIDTH-1: 0] dino_width = DIM_DINO_STANDING.width;
     texture_t dino_texture;
 
     always_ff @( posedge i_clk ) begin
-        if(i_rst | ~ducking) begin
-            dino_height <= dino_constants::DINO_STANDING.height;
-            dino_texture <= dino_constants::TEX_DINO_RUN;
-        end else begin
-            dino_height <= dino_constants::DINO_DUCK.height;
-            dino_texture <= dino_constants::TEX_DINO_DUCK;
+        if(i_rst | ~ducking) begin // standing dino
+            dino_height  <= DIM_DINO_STANDING.height;
+            dino_texture <= TEX_DINO_RUN;
+        end else begin // laying dino
+            dino_height  <= DIM_DINO_DUCK.height;
+            dino_texture <= TEX_DINO_DUCK;
         end
     end
 
     // Setup collision
     pivot_collider ins_coll_gen (
-        .i_x(dino_constants::DINO_X_POS),
+        .i_x(DINO_X_POS),
         .i_y(y),
         .i_w(dino_width),
         .i_h(dino_height),
@@ -176,12 +191,20 @@ module dino_controller(
     // Setup renderer
     renderer_t output_renderer;
 
-    always_comb begin
+    always_comb begin // combine renderer blocks
         output_renderer.texture = dino_texture;
-        output_renderer.x = dino_constants::DINO_X_POS;
+        output_renderer.x = DINO_X_POS;
         output_renderer.y = y;
 
         o_render = output_renderer;
+    end
+
+
+    // misc
+    always_comb begin ///////DEBUG
+        o_debug = '0; ///////DEBUG
+        o_yvel = v; ///////DEBUG
+        o_debug[0] = reached_min_height; ///////DEBUG
     end
 
 endmodule

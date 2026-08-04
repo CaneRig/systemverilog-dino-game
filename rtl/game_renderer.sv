@@ -1,22 +1,24 @@
-module game_renderer (
+module game_renderer 
+    import dino_pkg::*;
+(
     input i_clk,
     input i_rst,
-    input[dino_config::RENDER_WIDTH-1: 0] i_dino,
-    input[dino_config::OBSTICLE_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0] i_obsticles,
+    input[RENDER_WIDTH-1: 0] i_dino,
+    input[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] i_obsticles,
     input daytime_t i_daytime,
     input[15: 0] i_score,
     input[15: 0] i_hiscore,
 
-    output[dino_config::COLOR_DEPTH-1: 0] o_r,
-    output[dino_config::COLOR_DEPTH-1: 0] o_g,
-    output[dino_config::COLOR_DEPTH-1: 0] o_b,
+    output[COLOR_DEPTH-1: 0] o_r,
+    output[COLOR_DEPTH-1: 0] o_g,
+    output[COLOR_DEPTH-1: 0] o_b,
     output o_hs,
     output o_vs
 );
 
     // Vga signal generator
-    logic[dino_config::COORD_WIDTH-1: 0] x;
-    logic[dino_config::COORD_WIDTH-1: 0] y;
+    logic[COORD_WIDTH-1: 0] x;
+    logic[COORD_WIDTH-1: 0] y;
 
     vga_signal_generator ins_vga_sgen (
         .i_clk(i_clk),
@@ -31,7 +33,7 @@ module game_renderer (
 
     // Background generator
     logic[1: 0] background;
-    logic[dino_config::DECOR_COUNT-1: 0][dino_config::RENDER_WIDTH-1: 0] decorations;
+    logic[DECOR_COUNT-1: 0][RENDER_WIDTH-1: 0] decorations;
 
     background_generator ins_bg_gen (
         .i_clk(i_clk),
@@ -100,9 +102,9 @@ module game_renderer (
     );
 
     // Color picker
-    logic[dino_config::COLOR_DEPTH-1: 0] r;
-    logic[dino_config::COLOR_DEPTH-1: 0] g;
-    logic[dino_config::COLOR_DEPTH-1: 0] b;
+    logic[COLOR_DEPTH-1: 0] r;
+    logic[COLOR_DEPTH-1: 0] g;
+    logic[COLOR_DEPTH-1: 0] b;
 
     color_picker ins_color_pckr (
         .i_clk(i_clk),

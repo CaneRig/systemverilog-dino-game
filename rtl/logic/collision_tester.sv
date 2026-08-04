@@ -1,10 +1,12 @@
-module collision_tester (
+module collision_tester 
+    import dino_pkg::*;
+(
     input i_clk,
     input i_rst,
     
-    input[dino_config::OBSTICLE_COUNT-1: 0][dino_config::COLLIDER_WIDTH-1: 0] i_obsticles,
-    input[dino_config::OBSTICLE_COUNT-1: 0] i_valid_collider, 
-    input[dino_config::COLLIDER_WIDTH-1: 0] i_dino_collider,
+    input[OBSTICLE_COUNT-1: 0][COLLIDER_WIDTH-1: 0] i_obsticles,
+    input[OBSTICLE_COUNT-1: 0] i_valid_collider, 
+    input[COLLIDER_WIDTH-1: 0] i_dino_collider,
 
     input game_state_t i_state,
 
@@ -23,14 +25,14 @@ module collision_tester (
 
     // Colliding
     logic is_collided;
-    logic[dino_config::OBSTICLE_COUNT-1: 0] collided;
+    logic[OBSTICLE_COUNT-1: 0] collided;
 
     assign is_collided = |(collided&i_valid_collider);
 
     // Test collision with every block
     genvar i;
     generate
-        for (i = 0; i < dino_config::OBSTICLE_COUNT; ++i) begin : gen
+        for (i = 0; i < OBSTICLE_COUNT; ++i) begin : gen
             
             aabb_test ins_aabb (
                 .i_clk(i_clk),

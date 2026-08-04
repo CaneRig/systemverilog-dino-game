@@ -1,4 +1,6 @@
-module score_counter (
+module score_counter 
+    import dino_pkg::*;
+(
     input i_clk,
     input i_rst,
     input i_hrst,
