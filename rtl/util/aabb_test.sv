@@ -1,15 +1,17 @@
 // idea from https://kishimotostudios.com/articles/aabb_collision/
-module aabb_test(
+module aabb_test
+    import dino_pkg::*;
+(
     input i_clk,
     input i_rst,
 
-    input[dino_config::COLLIDER_WIDTH-1: 0] i_first,
-    input[dino_config::COLLIDER_WIDTH-1: 0] i_second,
+    input[COLLIDER_WIDTH-1: 0] i_first,
+    input[COLLIDER_WIDTH-1: 0] i_second,
 
     output logic o_collide
 );
-    dino_config::rect_t first;
-    dino_config::rect_t second;
+    rect_t first;
+    rect_t second;
 
     assign first = i_first;
     assign second = i_second;
@@ -17,15 +19,15 @@ module aabb_test(
     // register
     logic is_collide;
 
-    always_ff @(posedge i_clk) begin 
+    always_ff @(posedge i_clk) begin
         if(i_rst)
             o_collide <= '0;
         else
             o_collide <= is_collide;
     end
 
-    // collision determinig
-    wire right, left, above, below;
+    // collision determining
+    logic right, left, above, below;
 
     always_comb begin
         right   = first.min_x > second.max_x;
@@ -34,6 +36,6 @@ module aabb_test(
         below   = first.max_y < second.min_y;
 
         is_collide = ~(right | left | above | below);
-    end 
+    end
 
 endmodule

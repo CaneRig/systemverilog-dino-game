@@ -1,0 +1,811 @@
+"""Combined tests for aabb_test, pivot_collider, add_saturation and lcg_rand.
+
+One wrapper (``dut.sv``) instantiates all four blocks; each testcase drives only
+the port group belonging to the block it is checking. The four blocks are
+independent, so the grouping is purely a packaging convenience.
+
+The reference models here describe the *fixed* RTL: lcg_rand drives `value` and
+gates on `next`, add_saturation caps its clamp constants at the representable
+range, and pivot_collider saturates the max corner instead of wrapping. Run
+against the original sources, the corresponding testcases fail by design.
+"""
+
+import os
+import random
+
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge, Timer
+
+CLK_PERIOD_NS = 10
+SETTLE_NS = 1
+SEED = int(os.environ.get("SEED", 0))
+RAND_ITERS = int(os.environ.get("RAND_ITERS", 600))
+EXHAUSTIVE_LIMIT = 1 << 16
+
+
+# --------------------------------------------------------------------------- #
+# Low level helpers
+# --------------------------------------------------------------------------- #
+
+def sig_int(sig, name: str) -> int:
+    """int(sig.value) with a useful message when the signal is X/Z."""
+    try:
+        return int(sig.value)
+    except ValueError as exc:
+        raise ValueError(
+            f"signal {name} is not a resolvable 2-state value "
+            f"(raw {sig.value!r}) -- it is probably undriven: {exc}"
+        ) from exc
+
+
+def check(dut, name: str, got, exp, ctx: str = ""):
+    assert got == exp, (
+        f"{name} mismatch{' (' + ctx + ')' if ctx else ''}: "
+        f"got {got}, expected {exp} [seed={SEED}]"
+    )
+
+
+async def settle():
+    """Let combinational logic propagate before sampling."""
+    await Timer(SETTLE_NS, unit="ns")
+
+
+async def setup(dut, *, seed: int = SEED):
+    """Start the clock, apply reset, park every input at a known value."""
+    random.seed(seed)
+    cocotb.start_soon(Clock(dut.clk, CLK_PERIOD_NS, unit="ns").start())
+
+    dut.rst.value = 1
+    dut.i_first.value = 0
+    dut.i_second.value = 0
+    dut.i_x.value = 0
+    dut.i_y.value = 0
+    dut.i_w.value = 0
+    dut.i_h.value = 0
+    dut.i_a.value = 0
+    dut.i_b.value = 0
+    dut.i_a_t.value = 0
+    dut.i_b_t.value = 0
+    dut.next.value = 0
+
+    await ClockCycles(dut.clk, 5)
+    await FallingEdge(dut.clk)
+    dut.rst.value = 0
+    await ClockCycles(dut.clk, 2)
+    await FallingEdge(dut.clk)
+
+
+# --------------------------------------------------------------------------- #
+# Elaboration constants, read out of the wrapper
+# --------------------------------------------------------------------------- #
+
+class Cfg:
+    """Widths and parameters as elaborated, so nothing is hard-coded here."""
+
+    def __init__(self, dut):
+        self.coord_w = sig_int(dut.o_coord_width, "o_coord_width")
+        self.collider_w = sig_int(dut.o_collider_width, "o_collider_width")
+        self.add_w = sig_int(dut.o_add_width, "o_add_width")
+        self.add_min = sig_int(dut.o_add_min, "o_add_min")
+        self.add_max = sig_int(dut.o_add_max, "o_add_max")
+        self.lcg_mult = sig_int(dut.o_lcg_mult, "o_lcg_mult")
+        self.lcg_incr = sig_int(dut.o_lcg_incr, "o_lcg_incr")
+        self.lcg_init = sig_int(dut.o_lcg_init, "o_lcg_init")
+        self.coord_max = (1 << self.coord_w) - 1
+        self.add_mask = (1 << self.add_w) - 1
+        assert self.collider_w == 4 * self.coord_w, (
+            f"COLLIDER_WIDTH ({self.collider_w}) is not 4 x COORD_WIDTH "
+            f"({self.coord_w}); rect_t is not four packed coordinate fields, "
+            "the packing helpers in this testbench do not apply"
+        )
+
+
+async def get_cfg(dut) -> Cfg:
+    await settle()
+    return Cfg(dut)
+
+
+# --------------------------------------------------------------------------- #
+# rect_t packing -- field order is discovered at run time via pivot_collider,
+# so the testbench does not depend on the (unsupplied) package declaration.
+# --------------------------------------------------------------------------- #
+
+FIELDS = ("min_x", "min_y", "max_x", "max_y")
+
+
+async def discover_layout(dut, cfg: Cfg) -> dict:
+    """Return {field_name: field_index}, index 0 being the LSB field.
+
+    pivot_collider is driven with four distinguishable coordinates and the
+    resulting packed vector is decoded.
+    """
+    probe = {"x": 1, "y": 2, "w": 4, "h": 8}
+    dut.i_x.value = probe["x"]
+    dut.i_y.value = probe["y"]
+    dut.i_w.value = probe["w"]
+    dut.i_h.value = probe["h"]
+    await settle()
+
+    packed = sig_int(dut.o_collision, "o_collision")
+    expected = {
+        "min_x": probe["x"],
+        "min_y": probe["y"],
+        "max_x": probe["x"] + probe["w"],
+        "max_y": probe["y"] + probe["h"],
+    }
+    mask = cfg.coord_max
+    slices = [(packed >> (i * cfg.coord_w)) & mask for i in range(4)]
+
+    layout = {}
+    for name, value in expected.items():
+        matches = [i for i, s in enumerate(slices) if s == value and i not in layout.values()]
+        assert matches, (
+            f"could not locate rect_t field {name} (expected {value}) in the "
+            f"packed collider {slices} produced by x=1 y=2 w=4 h=8 -- "
+            "pivot_collider is not packing four coordinate fields as assumed"
+        )
+        layout[name] = matches[0]
+
+    assert sorted(layout.values()) == [0, 1, 2, 3], (
+        f"ambiguous rect_t field layout {layout} from slices {slices}"
+    )
+    dut._log.info("rect_t layout (LSB field first): %s",
+                  [n for n, _ in sorted(layout.items(), key=lambda kv: kv[1])])
+    return layout
+
+
+def pack_rect(layout: dict, cfg: Cfg, min_x, min_y, max_x, max_y) -> int:
+    vals = {"min_x": min_x, "min_y": min_y, "max_x": max_x, "max_y": max_y}
+    word = 0
+    for name, idx in layout.items():
+        word |= (vals[name] & cfg.coord_max) << (idx * cfg.coord_w)
+    return word
+
+
+# --------------------------------------------------------------------------- #
+# Reference models (inline -- no model/ package was supplied with the RTL)
+# --------------------------------------------------------------------------- #
+
+def model_aabb(a, b) -> int:
+    """a, b are (min_x, min_y, max_x, max_y). Touching edges count as a hit."""
+    right = a[0] > b[2]
+    left = a[2] < b[0]
+    above = a[1] > b[3]
+    below = a[3] < b[1]
+    return 0 if (right or left or above or below) else 1
+
+
+def model_pivot(cfg: Cfg, x, y, w, h):
+    """Bottom-left + size -> rect. The max corner saturates at COORD_MAX."""
+    return (
+        x & cfg.coord_max,
+        y & cfg.coord_max,
+        min(x + w, cfg.coord_max),
+        min(y + h, cfg.coord_max),
+    )
+
+
+def model_add_sat(a, b, width, min_value, max_value) -> int:
+    """Clamp a+b to [MIN_VALUE, MAX_VALUE], limits capped at what WIDTH holds."""
+    mask = (1 << width) - 1
+    eff_min = min(min_value, mask)
+    eff_max = min(max_value, mask)
+    full = a + b                      # WIDTH+1 bits, cannot wrap
+    if full < eff_min:
+        return eff_min
+    if full > eff_max:
+        return eff_max
+    return full
+
+
+def model_lcg_next(seed, cfg: Cfg) -> int:
+    return (seed * cfg.lcg_mult + cfg.lcg_incr) & 0xFFFF_FFFF
+
+
+# --------------------------------------------------------------------------- #
+# aabb_test
+# --------------------------------------------------------------------------- #
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_reset(dut):
+    """Every output sits at its documented reset value after reset."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 0, "just after reset")
+    check(dut, "o_lcg_seed", sig_int(dut.o_lcg_seed, "o_lcg_seed"), cfg.lcg_init,
+          "just after reset")
+    # combinational blocks: all-zero inputs
+    check(dut, "o_sum", sig_int(dut.o_sum, "o_sum"),
+          model_add_sat(0, 0, cfg.add_w, cfg.add_min, cfg.add_max), "i_a=0 i_b=0")
+    check(dut, "o_collision", sig_int(dut.o_collision, "o_collision"), 0,
+          "i_x=i_y=i_w=i_h=0")
+
+
+async def drive_pair(dut, layout, cfg, a, b):
+    """Apply two rects and return o_collide sampled one clock later."""
+    await FallingEdge(dut.clk)
+    dut.i_first.value = pack_rect(layout, cfg, *a)
+    dut.i_second.value = pack_rect(layout, cfg, *b)
+    await RisingEdge(dut.clk)   # this edge captures the comparison
+    await settle()
+    return sig_int(dut.o_collide, "o_collide")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_aabb_directed_cases(dut):
+    """Overlap, containment, identity and separation on each of the four sides."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    base = (100, 100, 200, 200)
+    cases = [
+        ("identical",        base,                     1),
+        ("partial overlap",  (150, 150, 250, 250),     1),
+        ("b inside a",       (120, 120, 180, 180),     1),
+        ("a inside b",       (0, 0, 400, 400),         1),
+        ("clear right",      (300, 100, 400, 200),     0),
+        ("clear left",       (0, 100, 50, 200),        0),
+        ("clear above",      (100, 300, 200, 400),     0),
+        ("clear below",      (100, 0, 200, 50),        0),
+        ("diagonal miss",    (300, 300, 400, 400),     0),
+        ("x overlap only",   (150, 300, 250, 400),     0),
+        ("y overlap only",   (300, 150, 400, 250),     0),
+    ]
+    for name, other, exp in cases:
+        got = await drive_pair(dut, layout, cfg, base, other)
+        check(dut, "o_collide", got, exp, f"{name}: first={base} second={other}")
+        # the predicate is symmetric in its two operands
+        got_swapped = await drive_pair(dut, layout, cfg, other, base)
+        check(dut, "o_collide", got_swapped, exp, f"{name} swapped: "
+              f"first={other} second={base}")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_aabb_edge_touching_boundary(dut):
+    """Edges that just touch collide; one unit further apart does not (all 4 sides)."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    a = (100, 100, 200, 200)
+    boundary = [
+        ("right touch", (200, 100, 300, 200), 1),
+        ("right gap",   (201, 100, 301, 200), 0),
+        ("left touch",  (0, 100, 100, 200),   1),
+        ("left gap",    (0, 100, 99, 200),    0),
+        ("top touch",   (100, 200, 200, 300), 1),
+        ("top gap",     (100, 201, 200, 301), 0),
+        ("bottom touch", (100, 0, 200, 100),  1),
+        ("bottom gap",  (100, 0, 200, 99),    0),
+    ]
+    for name, other, exp in boundary:
+        got = await drive_pair(dut, layout, cfg, a, other)
+        check(dut, "o_collide", got, exp, f"{name}: first={a} second={other}")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_aabb_degenerate_and_extreme_rects(dut):
+    """Zero-area rects and rects at coordinate 0 / max still compare correctly."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+    m = cfg.coord_max
+
+    cases = [
+        ("point in rect",   (5, 5, 5, 5),   (0, 0, 10, 10), 1),
+        ("point on corner", (10, 10, 10, 10), (0, 0, 10, 10), 1),
+        ("point outside",   (11, 10, 11, 10), (0, 0, 10, 10), 0),
+        ("origin rects",    (0, 0, 0, 0),   (0, 0, 0, 0),   1),
+        ("max rects",       (m, m, m, m),   (m, m, m, m),   1),
+        ("origin vs max",   (0, 0, 0, 0),   (m, m, m, m),   0),
+        ("full span",       (0, 0, m, m),   (m, m, m, m),   1),
+    ]
+    for name, a, b, exp in cases:
+        got = await drive_pair(dut, layout, cfg, a, b)
+        check(dut, "o_collide", got, exp, f"{name}: first={a} second={b}")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_aabb_registered_latency(dut):
+    """o_collide is the registered result of the inputs of the previous clock."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    hit_a, hit_b = (0, 0, 10, 10), (5, 5, 15, 15)
+    miss_b = (100, 100, 110, 110)
+
+    # park on a miss so the register is known to hold 0
+    await drive_pair(dut, layout, cfg, hit_a, miss_b)
+
+    await FallingEdge(dut.clk)
+    dut.i_first.value = pack_rect(layout, cfg, *hit_a)
+    dut.i_second.value = pack_rect(layout, cfg, *hit_b)
+    await settle()
+    check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 0,
+          "same cycle the overlapping inputs are applied -- output must not be "
+          "combinational")
+    await RisingEdge(dut.clk)
+    await settle()
+    check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
+          "one clock after applying overlapping inputs")
+
+    # output holds while the inputs are held
+    for i in range(3):
+        await RisingEdge(dut.clk)
+        await settle()
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
+              f"held overlapping inputs, extra clock {i}")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_aabb_back_to_back_results(dut):
+    """A new rect pair every clock produces one result per clock, in order."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    a = (100, 100, 200, 200)
+    stream = [
+        (150, 150, 250, 250),   # hit
+        (300, 300, 400, 400),   # miss
+        (100, 100, 200, 200),   # hit
+        (0, 0, 50, 50),         # miss
+        (199, 199, 201, 201),   # hit
+        (201, 201, 202, 202),   # miss
+    ]
+    expected = [model_aabb(a, b) for b in stream]
+
+    await FallingEdge(dut.clk)
+    dut.i_first.value = pack_rect(layout, cfg, *a)
+    dut.i_second.value = pack_rect(layout, cfg, *stream[0])
+
+    for i in range(len(stream)):
+        await RisingEdge(dut.clk)      # captures pair i
+        await FallingEdge(dut.clk)
+        if i + 1 < len(stream):
+            dut.i_second.value = pack_rect(layout, cfg, *stream[i + 1])
+        await settle()
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), expected[i],
+              f"back-to-back item {i}: first={a} second={stream[i]}")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_aabb_reset_mid_operation(dut):
+    """Reset asserted while the inputs overlap forces o_collide low and holds it."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    a, b = (0, 0, 10, 10), (5, 5, 15, 15)
+    got = await drive_pair(dut, layout, cfg, a, b)
+    check(dut, "o_collide", got, 1, "overlapping pair before reset")
+
+    await FallingEdge(dut.clk)
+    dut.rst.value = 1
+    for i in range(3):
+        await RisingEdge(dut.clk)
+        await settle()
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 0,
+              f"reset held with overlapping inputs, clock {i}")
+
+    await FallingEdge(dut.clk)
+    dut.rst.value = 0
+    await RisingEdge(dut.clk)
+    await settle()
+    check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
+          "first clock after reset release with overlapping inputs still applied")
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_aabb_random_vs_model(dut):
+    """Random rect pairs, one per clock, compared with the Python AABB model."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+    m = cfg.coord_max
+
+    def rand_rect():
+        # biased small so overlaps actually happen, plus occasional extremes
+        if random.random() < 0.1:
+            lo_x, lo_y = random.choice([0, m]), random.choice([0, m])
+            return (lo_x, lo_y, lo_x, lo_y)
+        x = random.randint(0, 200)
+        y = random.randint(0, 200)
+        return (x, y, min(x + random.randint(0, 60), m), min(y + random.randint(0, 60), m))
+
+    hits = 0
+    for i in range(RAND_ITERS):
+        a, b = rand_rect(), rand_rect()
+        await FallingEdge(dut.clk)
+        dut.i_first.value = pack_rect(layout, cfg, *a)
+        dut.i_second.value = pack_rect(layout, cfg, *b)
+        await RisingEdge(dut.clk)   # this edge registers the comparison
+        await settle()
+        exp = model_aabb(a, b)
+        hits += exp
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), exp,
+              f"iteration {i}: first={a} second={b}, seed={SEED}")
+
+    dut._log.info("aabb random: %d/%d overlapping pairs", hits, RAND_ITERS)
+
+
+# --------------------------------------------------------------------------- #
+# pivot_collider
+# --------------------------------------------------------------------------- #
+
+async def drive_pivot(dut, cfg, x, y, w, h):
+    dut.i_x.value = x
+    dut.i_y.value = y
+    dut.i_w.value = w
+    dut.i_h.value = h
+    await settle()
+    packed = sig_int(dut.o_collision, "o_collision")
+    return packed
+
+
+def unpack_rect(layout, cfg, packed):
+    return tuple(
+        (packed >> (layout[name] * cfg.coord_w)) & cfg.coord_max for name in FIELDS
+    )
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_pivot_basic_and_zero_size(dut):
+    """min corner is the pivot; max corner is pivot+size, including zero size."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    cases = [(0, 0, 0, 0), (0, 0, 1, 1), (10, 20, 0, 0), (10, 20, 30, 40), (1, 1, 1, 0)]
+    for x, y, w, h in cases:
+        packed = await drive_pivot(dut, cfg, x, y, w, h)
+        got = unpack_rect(layout, cfg, packed)
+        exp = model_pivot(cfg, x, y, w, h)
+        check(dut, "collision rect", got, exp, f"x={x} y={y} w={w} h={h}")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_pivot_max_coordinate_wrap(dut):
+    """A pivot at the coordinate maximum saturates instead of wrapping below min."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+    m = cfg.coord_max
+
+    packed = await drive_pivot(dut, cfg, m, m, 1, 1)
+    got = unpack_rect(layout, cfg, packed)
+    assert got[2] >= got[0] and got[3] >= got[1], (
+        f"pivot_collider produced an inverted rect: min=({got[0]},{got[1]}) "
+        f"max=({got[2]},{got[3]}) for x={m} y={m} w=1 h=1 -- the x+w / y+h sums "
+        f"are truncated to COORD_WIDTH={cfg.coord_w} bits instead of saturating "
+        f"or widening [seed={SEED}]"
+    )
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_pivot_random_vs_model(dut):
+    """Random pivots and sizes, including corners, versus the Python model."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+    m = cfg.coord_max
+
+    corners = [(0, 0, 0, 0), (0, 0, m, m), (m, m, 0, 0), (m, 0, 0, m), (0, m, m, 0),
+               (1, 1, m - 1, m - 1)]
+    stimulus = corners + [
+        (random.randint(0, m), random.randint(0, m),
+         random.randint(0, m), random.randint(0, m))
+        for _ in range(RAND_ITERS)
+    ]
+
+    for i, (x, y, w, h) in enumerate(stimulus):
+        packed = await drive_pivot(dut, cfg, x, y, w, h)
+        got = unpack_rect(layout, cfg, packed)
+        exp = model_pivot(cfg, x, y, w, h)
+        check(dut, "collision rect", got, exp,
+              f"iteration {i}: x={x} y={y} w={w} h={h}, seed={SEED}")
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_pivot_feeds_aabb(dut):
+    """Rects built by pivot_collider are classified consistently by aabb_test."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    for i in range(200):
+        ax, ay = random.randint(0, 150), random.randint(0, 150)
+        aw, ah = random.randint(0, 40), random.randint(0, 40)
+        bx, by = random.randint(0, 150), random.randint(0, 150)
+        bw, bh = random.randint(0, 40), random.randint(0, 40)
+
+        first = await drive_pivot(dut, cfg, ax, ay, aw, ah)
+        rect_a = model_pivot(cfg, ax, ay, aw, ah)
+        second = await drive_pivot(dut, cfg, bx, by, bw, bh)
+        rect_b = model_pivot(cfg, bx, by, bw, bh)
+
+        await FallingEdge(dut.clk)
+        dut.i_first.value = first
+        dut.i_second.value = second
+        await RisingEdge(dut.clk)
+        await settle()
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"),
+              model_aabb(rect_a, rect_b),
+              f"iteration {i}: A=(x{ax},y{ay},w{aw},h{ah})->{rect_a} "
+              f"B=(x{bx},y{by},w{bw},h{bh})->{rect_b}, seed={SEED}")
+
+
+# --------------------------------------------------------------------------- #
+# add_saturation
+# --------------------------------------------------------------------------- #
+
+async def drive_add(dut, a, b):
+    dut.i_a.value = a
+    dut.i_b.value = b
+    await settle()
+    return sig_int(dut.o_sum, "o_sum")
+
+
+async def drive_add_trunc(dut, a, b):
+    dut.i_a_t.value = a
+    dut.i_b_t.value = b
+    await settle()
+    return sig_int(dut.o_sum_trunc, "o_sum_trunc")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_add_boundaries(dut):
+    """0, 1, MAX-1, MAX, MAX+1 and the all-ones input pair all clamp correctly."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    mx, mask = cfg.add_max, cfg.add_mask
+
+    pairs = [(0, 0), (0, 1), (1, 0), (1, 1),
+             (mx & mask, 0), ((mx - 1) & mask, 0), ((mx - 1) & mask, 1),
+             ((mx & mask), 1), (mask, 0), (0, mask), (mask, mask),
+             (mask, 1), (mask // 2, mask // 2 + 1)]
+    for a, b in pairs:
+        got = await drive_add(dut, a, b)
+        exp = model_add_sat(a, b, cfg.add_w, cfg.add_min, cfg.add_max)
+        check(dut, "o_sum", got, exp,
+              f"i_a={a} i_b={b} (WIDTH={cfg.add_w} MIN={cfg.add_min} MAX={cfg.add_max})")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_add_saturates_and_never_wraps(dut):
+    """No input pair ever produces a result above MAX_VALUE (no silent wrap)."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    ceiling = min(cfg.add_max, cfg.add_mask)
+
+    for a, b in [(cfg.add_mask, cfg.add_mask), (cfg.add_mask, 1),
+                 (cfg.add_mask - 1, 2), (ceiling, ceiling)]:
+        got = await drive_add(dut, a, b)
+        assert got <= ceiling, (
+            f"o_sum wrapped: got {got}, expected at most {ceiling} for "
+            f"i_a={a} i_b={b} (WIDTH={cfg.add_w} MAX={cfg.add_max})"
+        )
+
+
+@cocotb.test(timeout_time=6000, timeout_unit="us")
+async def test_add_exhaustive_or_random_vs_model(dut):
+    """Full input sweep (<= 2^16 combinations) or random sampling, versus model."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    space = 1 << (2 * cfg.add_w)
+
+    if space <= EXHAUSTIVE_LIMIT:
+        dut._log.info("add_saturation: exhaustive sweep of %d combinations", space)
+        stimulus = ((a, b) for a in range(cfg.add_mask + 1) for b in range(cfg.add_mask + 1))
+    else:
+        dut._log.info("add_saturation: %d random samples plus corners", RAND_ITERS)
+        corners = [(0, 0), (0, cfg.add_mask), (cfg.add_mask, 0), (cfg.add_mask, cfg.add_mask)]
+        stimulus = corners + [
+            (random.randint(0, cfg.add_mask), random.randint(0, cfg.add_mask))
+            for _ in range(RAND_ITERS)
+        ]
+
+    for a, b in stimulus:
+        got = await drive_add(dut, a, b)
+        exp = model_add_sat(a, b, cfg.add_w, cfg.add_min, cfg.add_max)
+        check(dut, "o_sum", got, exp, f"i_a={a} i_b={b}")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_add_min_value_clamp(dut):
+    """With MIN_VALUE=10 a sum below 10 is lifted to 10 (u_add_trunc instance)."""
+    await setup(dut)
+    await get_cfg(dut)
+
+    for a, b in [(0, 0), (0, 1), (3, 4), (5, 4), (5, 5), (6, 5)]:
+        got = await drive_add_trunc(dut, a, b)
+        exp = model_add_sat(a, b, 8, 10, 300)
+        check(dut, "o_sum_trunc", got, exp,
+              f"i_a_t={a} i_b_t={b} (WIDTH=8 MIN=10 MAX=300)")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_add_max_value_wider_than_width(dut):
+    """A MAX_VALUE wider than WIDTH clamps to the largest representable value."""
+    await setup(dut)
+    await get_cfg(dut)
+
+    got = await drive_add_trunc(dut, 255, 255)
+    assert got == 255, (
+        f"o_sum_trunc={got} for i_a_t=255 i_b_t=255 with WIDTH=8, MAX_VALUE=300: "
+        "the sum (510) exceeds MAX_VALUE=300, which itself exceeds the 8-bit "
+        "range, so the clamp must land on the largest representable value "
+        f"[seed={SEED}]"
+    )
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_add_is_purely_combinational(dut):
+    """o_sum follows i_a/i_b with no clock edge and no state between updates."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+
+    seq = [(0, 0), (cfg.add_mask, cfg.add_mask), (0, 0), (1, 2), (0, 0)]
+    for a, b in seq:
+        dut.i_a.value = a
+        dut.i_b.value = b
+        await settle()   # deliberately no clock edge
+        exp = model_add_sat(a, b, cfg.add_w, cfg.add_min, cfg.add_max)
+        check(dut, "o_sum", sig_int(dut.o_sum, "o_sum"), exp,
+              f"i_a={a} i_b={b} applied without any clock edge")
+
+
+# --------------------------------------------------------------------------- #
+# lcg_rand
+# --------------------------------------------------------------------------- #
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_lcg_reset(dut):
+    """Reset returns the generator state to INIT from anywhere in the sequence."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    check(dut, "o_lcg_seed", sig_int(dut.o_lcg_seed, "o_lcg_seed"), cfg.lcg_init,
+          "after initial reset")
+
+    await FallingEdge(dut.clk)
+    dut.next.value = 1
+    await ClockCycles(dut.clk, 7)
+    await settle()
+    assert sig_int(dut.o_lcg_seed, "o_lcg_seed") != cfg.lcg_init, (
+        f"o_lcg_seed still {cfg.lcg_init} after 7 clocks with next=1 -- the "
+        "generator is not advancing at all"
+    )
+
+    await FallingEdge(dut.clk)
+    dut.rst.value = 1
+    await RisingEdge(dut.clk)
+    await settle()
+    check(dut, "o_lcg_seed", sig_int(dut.o_lcg_seed, "o_lcg_seed"), cfg.lcg_init,
+          "one clock after re-asserting reset mid-sequence")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_lcg_value_output_is_driven(dut):
+    """The `value` output exposes the current generator state."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+
+    await FallingEdge(dut.clk)
+    dut.next.value = 1
+    await ClockCycles(dut.clk, 3)
+    await settle()
+
+    seed = sig_int(dut.o_lcg_seed, "o_lcg_seed")
+    try:
+        value = int(dut.o_lcg_value.value)
+    except ValueError:
+        raise AssertionError(
+            f"lcg_rand.value is X/Z (raw {dut.o_lcg_value.value!r}) after 3 clocks "
+            f"with next=1, while the internal seed is {seed}: the module declares "
+            "`output [31:0] value` but never assigns it -- `assign value = seed;` "
+            f"is missing [seed={SEED}]"
+        ) from None
+    check(dut, "o_lcg_value", value, seed,
+          "value must expose the current generator state after 3 clocks with next=1")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_lcg_next_gates_the_sequence(dut):
+    """With next=0 the generator state holds; only next=1 advances it."""
+    await setup(dut)
+    await get_cfg(dut)
+
+    dut.next.value = 0
+    await FallingEdge(dut.clk)
+    before = sig_int(dut.o_lcg_seed, "o_lcg_seed")
+    await ClockCycles(dut.clk, 5)
+    await settle()
+    after = sig_int(dut.o_lcg_seed, "o_lcg_seed")
+    check(dut, "o_lcg_seed", after, before,
+          "5 clocks with next=0 -- the state must not advance while the enable "
+          "is low")
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_lcg_sequence_vs_model(dut):
+    """The state follows next = state*MULT + INCR mod 2^32 on every clock."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+
+    await FallingEdge(dut.clk)
+    dut.next.value = 1
+    await settle()
+    state = sig_int(dut.o_lcg_seed, "o_lcg_seed")
+    check(dut, "o_lcg_seed", state, cfg.lcg_init, "start of sequence")
+
+    for i in range(RAND_ITERS):
+        state = model_lcg_next(state, cfg)
+        await RisingEdge(dut.clk)
+        await settle()
+        check(dut, "o_lcg_seed", sig_int(dut.o_lcg_seed, "o_lcg_seed"), state,
+              f"step {i} of the LCG recurrence (MULT={cfg.lcg_mult} "
+              f"INCR={cfg.lcg_incr} INIT={cfg.lcg_init})")
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_lcg_no_short_cycle_or_stuck_state(dut):
+    """The generator never repeats a value within 1000 steps and never sticks."""
+    await setup(dut)
+    await get_cfg(dut)
+
+    await FallingEdge(dut.clk)
+    dut.next.value = 1
+
+    seen = set()
+    prev = None
+    for i in range(1000):
+        await RisingEdge(dut.clk)
+        await settle()
+        state = sig_int(dut.o_lcg_seed, "o_lcg_seed")
+        assert state != prev, (
+            f"generator stuck at {state} at step {i}"
+        )
+        assert state not in seen, (
+            f"generator repeated state {state} at step {i} -- period shorter "
+            "than 1000, the multiplier/increment do not satisfy the "
+            "Hull-Dobell conditions"
+        )
+        seen.add(state)
+        prev = state
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_lcg_reset_mid_operation_restarts_sequence(dut):
+    """Re-running from reset reproduces the same sequence bit for bit."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+
+    async def capture(n):
+        out = []
+        await FallingEdge(dut.clk)
+        dut.next.value = 1
+        for _ in range(n):
+            await RisingEdge(dut.clk)
+            await settle()
+            out.append(sig_int(dut.o_lcg_seed, "o_lcg_seed"))
+        return out
+
+    first = await capture(10)
+
+    await FallingEdge(dut.clk)
+    dut.rst.value = 1
+    dut.next.value = 0
+    await ClockCycles(dut.clk, 3)
+    await settle()
+    check(dut, "o_lcg_seed", sig_int(dut.o_lcg_seed, "o_lcg_seed"), cfg.lcg_init,
+          "mid-sequence reset held for 3 clocks")
+    await FallingEdge(dut.clk)
+    dut.rst.value = 0
+
+    second = await capture(10)
+    check(dut, "lcg sequence after reset", second, first,
+          "the 10 states following reset must match the 10 states following the "
+          f"first reset (INIT={cfg.lcg_init})")

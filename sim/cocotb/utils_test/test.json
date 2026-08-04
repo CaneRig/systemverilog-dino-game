@@ -1,0 +1,25 @@
+{
+    "description": "Combined tests for aabb_test, pivot_collider, add_saturation and lcg_rand",
+    "toplevel": "dut",
+    "test_module": "testbench",
+    "parameters": {
+        "ADD_WIDTH": 8,
+        "ADD_MIN": 0,
+        "ADD_MAX": 200,
+        "LCG_MULT": 1664525,
+        "LCG_INCR": 1013904223,
+        "LCG_INIT": 1
+    },
+    "build_args": [],
+    "env": {
+        "SEED": "0",
+        "RAND_ITERS": "600"
+    },
+    "sources": [
+        "rtl/pkgs/dino_pkg.sv",
+        "rtl/util/aabb_test.sv",
+        "rtl/util/add_saturation.sv",
+        "rtl/util/lcg_rand.sv",
+        "rtl/util/pivot_collider.sv"
+    ]
+}
