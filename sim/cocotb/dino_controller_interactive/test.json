@@ -1,0 +1,16 @@
+{
+  "description": "Interactive pygame view of dino_controller (manual, not self-checking)",
+  "toplevel": "dut",
+  "test_module": "testbench",
+  "env": {
+    "DINO_FPS": "60",
+    "DINO_SCALE": "3",
+    "DINO_MAX_FRAMES": "200000"
+  },
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv",
+    "rtl/logic/dino_controller.sv",
+    "rtl/util/add_saturation.sv",
+    "rtl/util/pivot_collider.sv"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "description": "dino_pkg constant/fixed-point correctness checks",
+  "toplevel": "dut",
+  "test_module": "testbench",
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv"
+  ],
+  "env": {
+    "SEED": "0"
+  }
+}

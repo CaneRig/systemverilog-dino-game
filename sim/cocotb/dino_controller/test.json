@@ -1,0 +1,13 @@
+{
+  "description": "dino_controller: RUN/JUMP/DUCK/DROP FSM, jump trajectory, speed saturation, renderer and collider outputs",
+  "build_args": [],
+  "env": {
+    "SEED": "0"
+  },
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv",
+    "rtl/logic/dino_controller.sv",
+    "rtl/util/add_saturation.sv",
+    "rtl/util/pivot_collider.sv"
+  ]
+}
