@@ -2,7 +2,7 @@
 
 Logic:
 - [x][ ] collision_tester
-- [x][ ] dino_controller
+- [x][x] dino_controller
 - [x][ ] game_state_controller
 - [x][ ] gametick_generator
 - [ ][ ] obsticle_generator
