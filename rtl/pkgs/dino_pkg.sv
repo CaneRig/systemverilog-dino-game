@@ -104,7 +104,7 @@ package dino_pkg;
     localparam logic[COORD_WIDTH-1: 0] INTIAL_JUMP_VELOCITY = 8 * MANTISSA;
     localparam logic signed[COORD_WIDTH-1: 0] DROP_VELOCITY = MANTISSA * 8 / 3; // 8/3
     localparam logic signed[COORD_WIDTH-1: 0] GRAVITY = ~(COORD_WIDTH)'(MANTISSA * 6 / 10); // 0.6
-    localparam logic[COORD_WIDTH-1: 0] MIN_JUMP_HEIGHT = MANTISSA * 80 /3; // 80/3
+    localparam logic[COORD_WIDTH-1: 0] MIN_JUMP_HEIGHT = MANTISSA * 50 /3; // 50/3
     localparam logic[COORD_WIDTH-1: 0] MAX_JUMP_HEIGHT = MANTISSA * 224 / 3; // 224/3
 
     // Dino dimentions
