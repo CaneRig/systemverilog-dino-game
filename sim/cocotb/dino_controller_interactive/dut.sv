@@ -47,15 +47,19 @@ module dut (
         .o_ypos      (o_ypos),
         .o_speed     (o_speed),
         .o_collision (o_collision),
-        .o_render    (o_render),
-        .o_yvel      (o_yvel),
-        .o_debug     (o_debug)
+        .o_render    (o_render)
     );
 
     // current_state / ducking are internal registers of the DUT; read-only
     // hierarchical references keep the RTL untouched.
-    assign o_state   = u_dut.current_state;
-    assign o_ducking = u_dut.ducking;
+    assign o_state   = ins_dut.current_state;
+    assign o_ducking = ins_dut.ducking;
+    assign o_yvel    = ins_dut.v;
+    
+    always_comb begin
+        o_debug = '0;
+        o_debug[0] = ins_dut.reached_min_height;
+    end
 
     assign o_cfg_frac_bits       = 8'(FRACTIONAL_PART_WIDTH);
     assign o_cfg_dino_x          = 16'(DINO_X_POS);

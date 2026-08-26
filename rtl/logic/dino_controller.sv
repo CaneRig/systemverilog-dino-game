@@ -10,9 +10,7 @@ module dino_controller
     output logic [COORD_WIDTH-1: 0]    o_ypos,
     output logic [SPEED_WIDTH-1: 0]    o_speed,
     output logic [COLLIDER_WIDTH-1:0]  o_collision,
-    output logic [RENDER_WIDTH-1:0]    o_render,
-    output logic signed [COORD_WIDTH-1: 0] o_yvel, ///////DEBUG
-    output logic[10: 0] o_debug ///////DEBUG
+    output logic [RENDER_WIDTH-1:0]    o_render
 );
 
     /// Types
@@ -197,14 +195,6 @@ module dino_controller
         output_renderer.y = y;
 
         o_render = output_renderer;
-    end
-
-
-    // misc
-    always_comb begin ///////DEBUG
-        o_debug = '0; ///////DEBUG
-        o_yvel = v; ///////DEBUG
-        o_debug[0] = reached_min_height; ///////DEBUG
     end
 
 endmodule
