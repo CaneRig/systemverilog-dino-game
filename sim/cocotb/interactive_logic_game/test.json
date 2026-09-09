@@ -1,0 +1,9 @@
+{
+  "description": "game_logic interactive pygame front-end (UP jump, DOWN duck, ENTER pause)",
+  "toplevel": "dut",
+  "test_module": "testbench",
+  "parameters": { "FORCE_TICK": 1 },
+  "build_args": [],
+  "timescale": ["1ns", "1ps"],
+  "env": { "SEED": "0" }
+}

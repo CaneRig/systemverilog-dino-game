@@ -13,99 +13,100 @@ module game_logic
     output[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] o_obsticles,
     output game_state_t o_game_state
 );
+    logic           should_play;
+    logic           session_rst;
+    game_state_t    game_state;
 
-    // Game tick controller
-    logic raw_gametick; // ticks that are not influenced by any conditions
-    logic gametick;
+    // ----------------------------------------------------------------- //
+    // Tick generator
+    // ----------------------------------------------------------------- //
+    logic game_tick;
 
-    gametick_generator ins_gametick (
-        .i_clk(i_clk),
-        .i_rst(i_rst),
-
-        .i_tick(raw_gametick)
+    gametick_generator u_gametick (
+        .i_clk          (i_clk),
+        .i_rst          (session_rst),
+        .i_should_play  (should_play)
     );
 
-    // Game state controller
-    logic gameover;
-    logic mode_flip_rst; // reset signal for game logic
-    logic ticks_paused;
-	 logic game_rst;
-    game_state_t game_state;
-    
-    game_state_controller ins_gstate_ctrl(
-        .i_clk(i_clk),
-        .i_rst(i_rst),
+    // ----------------------------------------------------------------- //
+    // Dino controller
+    // ----------------------------------------------------------------- //
+    logic[COORD_WIDTH-1     : 0]    dino_y;
+    logic[SPEED_WIDTH-1     : 0]    dino_speed;
+    logic[COLLIDER_WIDTH-1  : 0]    dino_collision;
+    logic[RENDER_WIDTH-1    : 0]    dino_render;
 
-        .i_jump(i_jump),
-        .i_duck(i_duck),
-        .i_pause(i_pause),
+    dino_controller u_dino_controller (
+        .i_clk      (i_clk),
+        .i_rst      (session_rst),
 
-        .i_gameover(gameover),
+        .i_jump     (i_jump),
+        .i_duck     (i_duck),
+        .i_tick     (game_tick),
 
-        .o_state(game_state),
-        .o_paused(ticks_paused),
-        .o_session_rst(mode_flip_rst)
+        .o_ypos     (dino_y),
+        .o_speed    (dino_speed),
+        .o_collision(dino_collision),
+        .o_render   (dino_render)
     );
 
-    // Computing wires
-    assign gametick = raw_gametick & ~ticks_paused;
-    assign game_rst = i_rst | mode_flip_rst;
-    assign gameover = game_state == GAME_GAMEOVER;
-    
-
-    // Player controller
-    logic[COORD_WIDTH-1: 0]      y;
-    logic[SPEED_WIDTH-1: 0]      speed;
-    logic[COLLIDER_WIDTH-1: 0]   dino_collider;
-    logic[RENDER_WIDTH-1: 0]     dino_renderer;
-
-    dino_controller ins_dino_ctrl (
-        .i_clk(i_clk),
-        .i_rst(game_rst),
-
-        .i_jump(i_jump),
-        .i_duck(i_duck),
-        .i_tick(gametick),
-
-        .o_ypos(y),
-        .o_speed(speed),
-        .o_render(dino_renderer),
-        .o_collision(dino_collider)
-    );
-    
+    // ----------------------------------------------------------------- //
     // Obsticle generator
-    logic [COLLIDEDED_COUNT-1: 0][COLLIDER_WIDTH-1: 0] obsticle_colliders;
-    logic [OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0]   obsticle_renderers;
-    logic [OBSTICLE_COUNT-1: 0] valid_obsticles;
+    // ----------------------------------------------------------------- //
+    logic[COLLIDEDED_COUNT-1: 0][COLLIDER_WIDTH-1   : 0]    obsticle_colliders;
+    logic[OBSTICLE_COUNT-1  : 0][RENDER_WIDTH-1     : 0]    obsticle_renderers;
+    logic[COLLIDEDED_COUNT-1: 0]                            obsticle_colliders_valid; 
 
-    obsticle_generator ins_obs_gen (
-        .i_clk(i_clk),
-        .i_rst(game_rst),
-        .i_speed(speed),
-        .i_paused(ticks_paused),
+    obsticle_generator u_obs_gen (
+        .i_clk              (i_clk),
+        .i_rst              (session_rst),
         
-        .o_obsticles(obsticle_colliders),
-        .o_obsticles_valid(valid_obsticles),
-        .o_renderers(obsticle_renderers)
+        .i_tick             (game_tick),
+        .i_speed            (dino_speed),
+
+        .o_obsticles        (obsticle_colliders),
+        .o_obsticles_valid  (obsticle_colliders_valid),
+        .o_renderers        (obsticle_renderers)
     );
 
-
+    // ----------------------------------------------------------------- //
     // Collision tester
-    collision_tester ins_coll_test (
-        .i_clk(i_clk),
-        .i_rst(game_rst),
+    // ----------------------------------------------------------------- //
+    logic dino_collided;
 
-        .i_obsticles(obsticle_colliders),
-        .i_valid_collider(valid_obsticles),
-        .i_dino_collider(dino_collider),
+    collision_tester u_collision_tst (
+        .i_clk              (i_clk),
+        .i_rst              (session_rst),
 
-        .i_state(game_state),
+        .i_obsticles        (obsticle_colliders),
+        .i_valid_collider   (obsticle_colliders_valid),
+        .i_dino_collider    (dino_collision),
+        .i_state            (game_state),
 
-        .o_gameover(gameover)
+        .o_collide          (dino_collided)
     );
 
-    // Module output
-    assign o_dino_render = dino_renderer;
-    assign o_obsticles = obsticle_renderers;
-    assign o_game_state = game_state;
+    // ----------------------------------------------------------------- //
+    // Game state controller
+    // ----------------------------------------------------------------- //
+    logic rst_signal;
+    logic paused;
+
+    game_state_controller u_state_controller (
+        .i_clk          (i_clk),
+        .i_rst          (session_rst),
+
+        .i_gameover     (dino_collided),
+        .i_jump         (i_jump),
+        .i_duck         (i_duck),
+        .i_pause        (i_pause),
+
+        .o_state        (game_state),
+        .o_session_rst  (rst_signal),
+        .o_paused       (paused)
+    );
+
+    // Assign
+    assign session_rst = i_rst | rst_signal;
+    assign should_play = ~paused;
 endmodule

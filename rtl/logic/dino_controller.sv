@@ -7,10 +7,10 @@ module dino_controller
     input i_duck,
     input i_tick, // Game tick
 
-    output logic [COORD_WIDTH-1: 0]    o_ypos,
-    output logic [SPEED_WIDTH-1: 0]    o_speed,
-    output logic [COLLIDER_WIDTH-1:0]  o_collision,
-    output logic [RENDER_WIDTH-1:0]    o_render
+    output logic[COORD_WIDTH-1: 0]    o_ypos,
+    output logic[SPEED_WIDTH-1: 0]    o_speed,
+    output logic[COLLIDER_WIDTH-1:0]  o_collision,
+    output logic[RENDER_WIDTH-1:0]    o_render
 );
 
     /// Types
@@ -25,7 +25,9 @@ module dino_controller
     logic                      reached_min_height;
     logic                      ducking;
 
+    // ----------------------------------------------------------------- //
     // Register next values 
+    // ----------------------------------------------------------------- //
     logic[SPEED_WIDTH-1: 0]    speed_next;
     logic signed[COORD_WIDTH-1: 0]    y_next; // y positions
     logic signed[COORD_WIDTH-1: 0]    v_next; // vertical velocity
@@ -51,7 +53,9 @@ module dino_controller
         end
     end
 
+    // ----------------------------------------------------------------- //
     // Output assiciated with registers
+    // ----------------------------------------------------------------- //
     assign o_ypos = y;
     assign o_speed = speed;
 
@@ -63,7 +67,9 @@ module dino_controller
     logic signed [PROD_WIDTH-1:0] drop_step;
     assign drop_step = (PROD_WIDTH'($signed(v)) * PROD_WIDTH'($signed(SPEED_DROP_COEFFICIENT))) >>> FRACTIONAL_PART_WIDTH;   // arithmetic shift
 
-    /// FSM LOGIC
+    // ----------------------------------------------------------------- //
+    // FSM LOGIC
+    // ----------------------------------------------------------------- //
     always_comb begin
         state_next = current_state;
         v_next = v;
@@ -150,18 +156,22 @@ module dino_controller
         endcase
     end
 
+    // ----------------------------------------------------------------- //
     // Speed increace logic
+    // ----------------------------------------------------------------- //
     add_saturation#(
         .WIDTH(SPEED_WIDTH),
         .MIN_VALUE(0),
         .MAX_VALUE(MAX_SPEED)
-    ) ins_speed_adder (
+    ) u_speed_adder (
         .i_a(speed),
         .i_b(ACCELERATION),
         .o_sum(speed_next)
     );
 
+    // ----------------------------------------------------------------- //
     /// Dimention output
+    // ----------------------------------------------------------------- //
     logic[COORD_WIDTH-1: 0] dino_height;
     localparam logic[COORD_WIDTH-1: 0] dino_width = DIM_DINO_STANDING.width;
     texture_t dino_texture;
@@ -176,8 +186,10 @@ module dino_controller
         end
     end
 
-    // Setup collision
-    pivot_collider ins_coll_gen (
+    // ----------------------------------------------------------------- //
+    // Setup collision box
+    // ----------------------------------------------------------------- //
+    pivot_collider u_coll_gen (
         .i_x(DINO_X_POS),
         .i_y(y),
         .i_w(dino_width),
@@ -186,7 +198,9 @@ module dino_controller
         .o_collision(o_collision)
     );
 
+    // ----------------------------------------------------------------- //
     // Setup renderer
+    // ----------------------------------------------------------------- //
     renderer_t output_renderer;
 
     always_comb begin // combine renderer blocks

@@ -20,7 +20,7 @@ module game_renderer
     logic[COORD_WIDTH-1: 0] x;
     logic[COORD_WIDTH-1: 0] y;
 
-    vga_signal_generator ins_vga_sgen (
+    vga_signal_generator u_vga_sgen (
         .i_clk(i_clk),
         .i_rst(i_rst),
 
@@ -35,7 +35,7 @@ module game_renderer
     logic[1: 0] background;
     logic[DECOR_COUNT-1: 0][RENDER_WIDTH-1: 0] decorations;
 
-    background_generator ins_bg_gen (
+    background_generator u_bg_gen (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_x(x),
@@ -51,7 +51,7 @@ module game_renderer
     logic[1: 0] overlay_pixel;
     logic overlay_valid;
 
-    screen_overlay ins_scr_ovrl (
+    screen_overlay u_scr_ovrl (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_x(x),
@@ -71,7 +71,7 @@ module game_renderer
     logic[1: 0] score_pixel;
     logic score_valid;
 
-    number_renderer ins_score_rndr (
+    number_renderer u_score_rndr (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_x(x),
@@ -88,7 +88,7 @@ module game_renderer
     logic[1: 0] hiscore_pixel;
     logic hiscore_valid;
 
-    number_renderer ins_hiscore_rndr (
+    number_renderer u_hiscore_rndr (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_x(x),
@@ -106,7 +106,7 @@ module game_renderer
     logic[COLOR_DEPTH-1: 0] g;
     logic[COLOR_DEPTH-1: 0] b;
 
-    color_picker ins_color_pckr (
+    color_picker u_color_pckr (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_color(hiscore_pixel),

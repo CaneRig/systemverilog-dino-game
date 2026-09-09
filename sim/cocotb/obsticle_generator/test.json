@@ -1,0 +1,6 @@
+{
+  "description": "obsticle_generator: spawn rules, scrolling, retirement, gap and type randomisation, collider/renderer encoding",
+  "parameters": {
+    "SPEED_GATED_TYPES": 1
+  }
+}

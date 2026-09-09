@@ -48,15 +48,16 @@ def check(dut, name: str, got, exp, ctx: str = ""):
 
 async def settle():
     """Let combinational logic propagate before sampling."""
-    await Timer(SETTLE_NS, unit="ns")
+    await Timer(SETTLE_NS, units="ns")
 
 
 async def setup(dut, *, seed: int = SEED):
     """Start the clock, apply reset, park every input at a known value."""
     random.seed(seed)
-    cocotb.start_soon(Clock(dut.clk, CLK_PERIOD_NS, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, CLK_PERIOD_NS, units="ns").start())
 
     dut.rst.value = 1
+    dut.i_valid.value = 0
     dut.i_first.value = 0
     dut.i_second.value = 0
     dut.i_x.value = 0
@@ -222,12 +223,20 @@ async def test_reset(dut):
           "i_x=i_y=i_w=i_h=0")
 
 
-async def drive_pair(dut, layout, cfg, a, b):
-    """Apply two rects and return o_collide sampled one clock later."""
+async def apply_pair(dut, layout, cfg, a, b, *, valid: int = 1):
+    """Drive a rect pair and i_valid on the falling edge. Does not wait further."""
     await FallingEdge(dut.clk)
     dut.i_first.value = pack_rect(layout, cfg, *a)
     dut.i_second.value = pack_rect(layout, cfg, *b)
+    dut.i_valid.value = valid
+
+
+async def drive_pair(dut, layout, cfg, a, b):
+    """Apply a rect pair with i_valid=1 and return the result one clock later."""
+    await apply_pair(dut, layout, cfg, a, b)
     await RisingEdge(dut.clk)   # this edge captures the comparison
+    await FallingEdge(dut.clk)
+    dut.i_valid.value = 0       # one-cycle pulse; result stays parked
     await settle()
     return sig_int(dut.o_collide, "o_collide")
 
@@ -320,24 +329,22 @@ async def test_aabb_registered_latency(dut):
     # park on a miss so the register is known to hold 0
     await drive_pair(dut, layout, cfg, hit_a, miss_b)
 
-    await FallingEdge(dut.clk)
-    dut.i_first.value = pack_rect(layout, cfg, *hit_a)
-    dut.i_second.value = pack_rect(layout, cfg, *hit_b)
+    await apply_pair(dut, layout, cfg, hit_a, hit_b)
     await settle()
     check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 0,
-          "same cycle the overlapping inputs are applied -- output must not be "
-          "combinational")
+          "same cycle the overlapping inputs are applied with i_valid=1 -- the "
+          "output must not be combinational")
     await RisingEdge(dut.clk)
     await settle()
     check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
-          "one clock after applying overlapping inputs")
+          "one clock after applying overlapping inputs with i_valid=1")
 
-    # output holds while the inputs are held
+    # output holds while the inputs and i_valid are held
     for i in range(3):
         await RisingEdge(dut.clk)
         await settle()
         check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
-              f"held overlapping inputs, extra clock {i}")
+              f"held overlapping inputs with i_valid=1, extra clock {i}")
 
 
 @cocotb.test(timeout_time=200, timeout_unit="us")
@@ -358,15 +365,15 @@ async def test_aabb_back_to_back_results(dut):
     ]
     expected = [model_aabb(a, b) for b in stream]
 
-    await FallingEdge(dut.clk)
-    dut.i_first.value = pack_rect(layout, cfg, *a)
-    dut.i_second.value = pack_rect(layout, cfg, *stream[0])
+    await apply_pair(dut, layout, cfg, a, stream[0])   # i_valid stays high throughout
 
     for i in range(len(stream)):
         await RisingEdge(dut.clk)      # captures pair i
         await FallingEdge(dut.clk)
         if i + 1 < len(stream):
             dut.i_second.value = pack_rect(layout, cfg, *stream[i + 1])
+        else:
+            dut.i_valid.value = 0
         await settle()
         check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), expected[i],
               f"back-to-back item {i}: first={a} second={stream[i]}")
@@ -383,20 +390,23 @@ async def test_aabb_reset_mid_operation(dut):
     got = await drive_pair(dut, layout, cfg, a, b)
     check(dut, "o_collide", got, 1, "overlapping pair before reset")
 
+    # reset must win over i_valid
+    await apply_pair(dut, layout, cfg, a, b)
     await FallingEdge(dut.clk)
     dut.rst.value = 1
     for i in range(3):
         await RisingEdge(dut.clk)
         await settle()
         check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 0,
-              f"reset held with overlapping inputs, clock {i}")
+              f"reset held with overlapping inputs and i_valid=1, clock {i}")
 
     await FallingEdge(dut.clk)
     dut.rst.value = 0
     await RisingEdge(dut.clk)
     await settle()
     check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
-          "first clock after reset release with overlapping inputs still applied")
+          "first clock after reset release with overlapping inputs and i_valid=1 "
+          "still applied")
 
 
 @cocotb.test(timeout_time=2000, timeout_unit="us")
@@ -419,9 +429,7 @@ async def test_aabb_random_vs_model(dut):
     hits = 0
     for i in range(RAND_ITERS):
         a, b = rand_rect(), rand_rect()
-        await FallingEdge(dut.clk)
-        dut.i_first.value = pack_rect(layout, cfg, *a)
-        dut.i_second.value = pack_rect(layout, cfg, *b)
+        await apply_pair(dut, layout, cfg, a, b)
         await RisingEdge(dut.clk)   # this edge registers the comparison
         await settle()
         exp = model_aabb(a, b)
@@ -430,6 +438,102 @@ async def test_aabb_random_vs_model(dut):
               f"iteration {i}: first={a} second={b}, seed={SEED}")
 
     dut._log.info("aabb random: %d/%d overlapping pairs", hits, RAND_ITERS)
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_aabb_valid_gates_capture(dut):
+    """With i_valid low the result is held, whatever the rect inputs do."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    hit_a, hit_b = (0, 0, 10, 10), (5, 5, 15, 15)
+    miss_b = (100, 100, 110, 110)
+
+    got = await drive_pair(dut, layout, cfg, hit_a, hit_b)
+    check(dut, "o_collide", got, 1, "overlapping pair captured with i_valid=1")
+
+    # now present a clearly non-overlapping pair with the enable low
+    await apply_pair(dut, layout, cfg, hit_a, miss_b, valid=0)
+    for i in range(5):
+        await RisingEdge(dut.clk)
+        await settle()
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
+              f"i_valid=0 for {i + 1} clocks with non-overlapping inputs "
+              f"first={hit_a} second={miss_b} -- the held result must survive")
+
+    # a single enabled clock updates it
+    got = await drive_pair(dut, layout, cfg, hit_a, miss_b)
+    check(dut, "o_collide", got, 0,
+          f"one clock with i_valid=1, first={hit_a} second={miss_b}")
+
+    # and the 0 is likewise held once the enable drops
+    await apply_pair(dut, layout, cfg, hit_a, hit_b, valid=0)
+    for i in range(5):
+        await RisingEdge(dut.clk)
+        await settle()
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 0,
+              f"i_valid=0 for {i + 1} clocks with overlapping inputs "
+              f"first={hit_a} second={hit_b} -- the held result must survive")
+
+
+@cocotb.test(timeout_time=400, timeout_unit="us")
+async def test_aabb_stalled_random_stream(dut):
+    """Randomly stalled stream: o_collide tracks only the enabled clocks."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    def rand_rect():
+        x, y = random.randint(0, 120), random.randint(0, 120)
+        return (x, y, x + random.randint(0, 50), y + random.randint(0, 50))
+
+    expected = 0          # reset value
+    last_valid = None
+    enabled = 0
+
+    for i in range(RAND_ITERS):
+        a, b = rand_rect(), rand_rect()
+        valid = int(random.random() < 0.5)
+        await apply_pair(dut, layout, cfg, a, b, valid=valid)
+        if valid:
+            expected = model_aabb(a, b)
+            last_valid = (a, b)
+            enabled += 1
+        await RisingEdge(dut.clk)
+        await settle()
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), expected,
+              f"iteration {i}: i_valid={valid}, first={a} second={b}; "
+              f"last enabled pair {last_valid}, seed={SEED}")
+
+    dut._log.info("aabb stalled stream: %d/%d clocks enabled", enabled, RAND_ITERS)
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_aabb_single_cycle_valid_pulse(dut):
+    """A one-clock i_valid pulse captures exactly one result, no more."""
+    await setup(dut)
+    cfg = await get_cfg(dut)
+    layout = await discover_layout(dut, cfg)
+
+    a, b = (0, 0, 10, 10), (5, 5, 15, 15)
+
+    await apply_pair(dut, layout, cfg, a, b, valid=1)
+    await RisingEdge(dut.clk)
+    await FallingEdge(dut.clk)
+    dut.i_valid.value = 0
+    await settle()
+    check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
+          f"single i_valid pulse, first={a} second={b}")
+
+    # swap to a miss but leave the enable low: nothing may change
+    dut.i_second.value = pack_rect(layout, cfg, 200, 200, 210, 210)
+    for i in range(4):
+        await RisingEdge(dut.clk)
+        await settle()
+        check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"), 1,
+              f"clock {i} after the pulse, inputs changed to a miss but "
+              "i_valid=0")
 
 
 # --------------------------------------------------------------------------- #
@@ -530,7 +634,10 @@ async def test_pivot_feeds_aabb(dut):
         await FallingEdge(dut.clk)
         dut.i_first.value = first
         dut.i_second.value = second
+        dut.i_valid.value = 1
         await RisingEdge(dut.clk)
+        await FallingEdge(dut.clk)
+        dut.i_valid.value = 0
         await settle()
         check(dut, "o_collide", sig_int(dut.o_collide, "o_collide"),
               model_aabb(rect_a, rect_b),

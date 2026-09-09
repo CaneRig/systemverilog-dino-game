@@ -1,0 +1,3 @@
+{
+  "description": "collision_tester: per-obstacle AABB reduction, valid masking, registered o_collide"
+}

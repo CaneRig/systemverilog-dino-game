@@ -37,7 +37,7 @@ module dut (
     output logic [31:0] o_cfg_max_speed
 );
 
-    dino_controller ins_dut (
+    dino_controller u_dut (
         .i_clk       (i_clk),
         .i_rst       (i_rst),
         .i_jump      (i_jump),
@@ -52,13 +52,13 @@ module dut (
 
     // current_state / ducking are internal registers of the DUT; read-only
     // hierarchical references keep the RTL untouched.
-    assign o_state   = ins_dut.current_state;
-    assign o_ducking = ins_dut.ducking;
-    assign o_yvel    = ins_dut.v;
+    assign o_state   = u_dut.current_state;
+    assign o_ducking = u_dut.ducking;
+    assign o_yvel    = u_dut.v;
     
     always_comb begin
         o_debug = '0;
-        o_debug[0] = ins_dut.reached_min_height;
+        o_debug[0] = u_dut.reached_min_height;
     end
 
     assign o_cfg_frac_bits       = 8'(FRACTIONAL_PART_WIDTH);

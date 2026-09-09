@@ -23,7 +23,7 @@ module game
     logic[15: 0] hiscore;
     daytime_t daytime = DAYTIME_DAY;
 
-    score_counter ins_score(
+    score_counter u_score(
         .i_clk(i_clk),
         .i_rst(grst),
         .i_hrst(i_rst),
@@ -37,7 +37,7 @@ module game
     logic[RENDER_WIDTH-1: 0] dino_renderer;
     logic[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] obsticles_renderer;
 
-    game_logic ins_logic (
+    game_logic u_logic (
         .i_clk(i_clk),
         .i_rst(grst),
         .i_jump(i_jump),
@@ -49,7 +49,7 @@ module game
     );
 
     // Game renderer
-    game_renderer ins_renderer (
+    game_renderer u_renderer (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_dino(dino_renderer),

@@ -20,8 +20,9 @@ module dut #(
     input  logic                                  rst,          // active high
 
     // ---- aabb_test -------------------------------------------------------
-    input  logic [COLLIDER_WIDTH-1:0] i_first,
-    input  logic [COLLIDER_WIDTH-1:0] i_second,
+    input  logic                                   i_valid,
+    input  logic [COLLIDER_WIDTH-1:0]              i_first,
+    input  logic [COLLIDER_WIDTH-1:0]              i_second,
     output logic                                   o_collide,
 
     // ---- pivot_collider --------------------------------------------------
@@ -66,15 +67,16 @@ module dut #(
     assign o_lcg_incr       = 32'(LCG_INCR);
     assign o_lcg_init       = 32'(LCG_INIT);
 
-    aabb_test ins_aabb (
+    aabb_test u_aabb (
         .i_clk     (clk),
         .i_rst     (rst),
+        .i_valid   (i_valid),
         .i_first   (i_first),
         .i_second  (i_second),
         .o_collide (o_collide)
     );
 
-    pivot_collider ins_pivot (
+    pivot_collider u_pivot (
         .i_x         (i_x),
         .i_y         (i_y),
         .i_w         (i_w),
@@ -86,7 +88,7 @@ module dut #(
         .WIDTH     (ADD_WIDTH),
         .MIN_VALUE (ADD_MIN),
         .MAX_VALUE (ADD_MAX)
-    ) ins_add (
+    ) u_add (
         .i_a   (i_a),
         .i_b   (i_b),
         .o_sum (o_sum)
@@ -98,7 +100,7 @@ module dut #(
         .WIDTH     (8),
         .MIN_VALUE (10),
         .MAX_VALUE (300)
-    ) ins_add_trunc (
+    ) u_add_trunc (
         .i_a   (i_a_t),
         .i_b   (i_b_t),
         .o_sum (o_sum_trunc)
@@ -108,7 +110,7 @@ module dut #(
         .MULT (LCG_MULT),
         .INCR (LCG_INCR),
         .INIT (LCG_INIT)
-    ) ins_lcg (
+    ) u_lcg (
         .i_clk   (clk),
         .i_rst   (rst),
         .i_next  (next),

@@ -4,6 +4,7 @@ module aabb_test
 (
     input i_clk,
     input i_rst,
+    input i_valid,
 
     input[COLLIDER_WIDTH-1: 0] i_first,
     input[COLLIDER_WIDTH-1: 0] i_second,
@@ -22,7 +23,7 @@ module aabb_test
     always_ff @(posedge i_clk) begin
         if(i_rst)
             o_collide <= '0;
-        else
+        else if(i_valid)
             o_collide <= is_collide;
     end
 

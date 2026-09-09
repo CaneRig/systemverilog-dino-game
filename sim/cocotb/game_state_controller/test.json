@@ -1,0 +1,4 @@
+{
+  "description": "game_state_controller FSM: idle/running/paused/gameover transitions, o_paused, one-cycle o_session_rst pulse",
+  "env": { "SEED": "0" }
+}

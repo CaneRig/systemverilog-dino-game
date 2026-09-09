@@ -1,17 +1,337 @@
+// =============================================================================
+//  obsticle_generator.sv
+//
+//  Hardware port of `ObsticleGenerator` from model.py.
+//
+//  On every game tick (i_tick):
+//    1. each live obstacle moves left by the current speed      (item.x -= speed)
+//    2. an obstacle is retired once  x + width < 0
+//    3. a new obstacle is spawned at x = SCREEN_WIDTH when nothing is alive, or when
+//       the last spawned one satisfies  x + width + gap <= SCREEN_WIDTH
+//
+//  Spawn parameters follow the model exactly (gap_mul == 1, as it is called):
+//      type    = rand(0, get_max_obs_by_speed(speed))
+//      min_gap = width * speed + MIN_GAP[type]
+//      max_gap = min_gap * MAX_GAP_COEFFICIENT            (1.5)
+//      gap     = rand(min_gap, max_gap)
+//
+//  Every coordinate is fixed point with FRACTIONAL_PART_WIDTH fractional bits,
+//  the same format the dino and the collider use. `y` grows upwards from the
+//  ground line, matching model.py's draw call
+//  (DRAW_REGION_BEGIN + DRAW_REGION_HEIGHT - y - height).
+// =============================================================================
 module obsticle_generator
     import dino_pkg::*;
-( 
+#(
+    // 1 -> a type may only be picked once i_speed reached its min_speed, so
+    //      pterodactyls show up late (this is what the sorted OBSTACLES table
+    //      and get_max_obs_by_speed() are meant to do).
+    // 0 -> every type is available from the very first spawn, which is the
+    //      literal behaviour of model.py today: get_max_obs_by_speed() returns
+    //      len(OBSTACLES)-1 before its while loop can ever run.
+    parameter bit SPEED_GATED_TYPES = 1'b1,
+
+    parameter int RNG_INIT_TYPE     = 32'h0000_0001,
+    parameter int RNG_INIT_GAP      = 32'h1234_5678
+)(
     input i_clk,
     input i_rst,
     input i_tick,
-    input i_paused,
     input[SPEED_WIDTH-1: 0] i_speed,
 
-    output[COLLIDEDED_COUNT-1: 0][COLLIDER_WIDTH-1: 0] o_obsticles,
-    output[COLLIDEDED_COUNT-1: 0] o_obsticles_valid,
-    output[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] o_renderers
+    output[COLLIDEDED_COUNT-1: 0][COLLIDER_WIDTH-1: 0]  o_obsticles,
+    output[COLLIDEDED_COUNT-1: 0]                       o_obsticles_valid,
+    output[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0]      o_renderers
 );
 
-// TODO: IMPLEMENT
-    
+    // ----------------------------------------------------------------- //
+    // Local sizes
+    // ----------------------------------------------------------------- //
+    localparam int NUM_TYPES  = 8;                     // rows of the table below
+    localparam int TYPE_IDX_W = $clog2(NUM_TYPES);     // 3
+    localparam int SLOT_IDX_W = $clog2(OBSTICLE_COUNT);
+    localparam int F          = FRACTIONAL_PART_WIDTH;
+
+    // The internal x needs more head-room than COORD_WIDTH: it goes negative while an obstacle leaves the screen, and gaps reach ~1700 px.
+    localparam int X_INT_W = 13;
+    localparam int X_WIDTH = X_INT_W + F;              // 19, signed
+    localparam int GAP_W   = X_WIDTH;                  // unsigned
+    localparam int RND_W   = 16;                       // random bits per draw
+
+    localparam logic [COORD_WIDTH-1: 0]    COORD_MAX = '1;
+    // Any code outside texture_t means "draw nothing"; used for free slots, because o_renderers has no per-slot valid bit.
+    localparam logic [TEXTURE_WIDTH-1: 0]  TEX_NONE                  = '1;
+    localparam logic signed [X_WIDTH-1: 0] SCREEN_FX                 = X_WIDTH'(SCREEN_WIDTH * MANTISSA);
+    localparam logic signed [X_WIDTH: 0]   SCREEN_FX_S               = (X_WIDTH+1)'(SCREEN_WIDTH * MANTISSA);
+    localparam logic signed [X_WIDTH: 0]   COORD_MAX_S               = (X_WIDTH+1)'((1 << COORD_WIDTH) - 1);
+    localparam logic [SPEED_WIDTH-1: 0]    PTERO_MIN_SPEED           = SPEED_WIDTH'(MAX_SPEED/2);   // 8.5
+    localparam logic [SPEED_WIDTH-1: 0]    LARGE_CACTUS_MIN_SPEED    = SPEED_WIDTH'(MAX_SPEED/4);   // 4.25
+    localparam logic [SPEED_WIDTH-1: 0]    LARGE_X3_CACTUSS_MIN_SPEED= SPEED_WIDTH'(MAX_SPEED*2/5); // 5.2 
+
+
+
+    // ----------------------------------------------------------------- //
+    // Obstacle LUT's
+    // ----------------------------------------------------------------- //
+    function automatic logic [7: 0] obs_width(input logic [TYPE_IDX_W-1: 0] id);
+        case (id)
+            3'd0: obs_width = 8'd16;   // small cactus x1
+            3'd1: obs_width = 8'd30;   // small cactus x2
+            3'd2: obs_width = 8'd24;   // large cactus x1
+            3'd3: obs_width = 8'd45;   // large cactus x2
+            3'd4: obs_width = 8'd60;   // large cactus x3
+            default: obs_width = 8'd30; // pterodactyl
+        endcase
+    endfunction
+
+    function automatic logic [7: 0] obs_height(input logic [TYPE_IDX_W-1: 0] id);
+        case (id)
+            3'd0, 3'd1:         obs_height = 8'd29;  // small cacti
+            3'd2, 3'd3, 3'd4:   obs_height = 8'd33;  // large cacti
+            default:            obs_height = 8'd34;     // pterodactyl
+        endcase
+    endfunction
+
+    // bottom edge of the sprite above the ground line
+    function automatic logic [7: 0] obs_y(input logic [TYPE_IDX_W-1: 0] id);
+        case (id)
+            3'd5: obs_y = 8'd40;   // high flight
+            3'd6: obs_y = 8'd20;   // middle flight
+            3'd7: obs_y = 8'(DIM_DINO_DUCK.height) + 2;   // low flight (duck under it)
+            default: obs_y = 8'd0; // cacti sit on the ground
+        endcase
+    endfunction
+
+    function automatic logic [7: 0] obs_min_gap(input logic [TYPE_IDX_W-1: 0] id);
+        obs_min_gap = (id >= 3'd5) ? 8'd150 : 8'd120;
+    endfunction
+
+    function automatic logic [SPEED_WIDTH-1: 0] obs_min_speed(input logic [TYPE_IDX_W-1: 0] id);
+        case (id)
+            3'd0, 3'd1: obs_min_speed = SPEED_WIDTH'(0);            // small cactus x1, x2
+            3'd2, 3'd3: obs_min_speed = LARGE_CACTUS_MIN_SPEED;     // large cactus x1, x2
+            3'd4:       obs_min_speed = LARGE_X3_CACTUSS_MIN_SPEED; // large cactus x3
+            default:    obs_min_speed = PTERO_MIN_SPEED;            // Pterodactyl
+        endcase
+    endfunction
+
+    function automatic logic [TEXTURE_WIDTH-1: 0] obs_texture(input logic [TYPE_IDX_W-1: 0] id);
+        case (id)
+            3'd0:       obs_texture = TEX_CACTUS_SMALL_1;
+            3'd1:       obs_texture = TEX_CACTUS_SMALL_2;
+            3'd2:       obs_texture = TEX_CACTUS_LARGE_1;
+            3'd3:       obs_texture = TEX_CACTUS_LARGE_2;
+            3'd4:       obs_texture = TEX_CACTUS_LARGE_3;
+            default:    obs_texture = TEX_PTERODACTYL;
+        endcase
+    endfunction
+
+    // width in fixed point, widened to the internal position width (never < 0)
+    function automatic logic signed [X_WIDTH-1: 0] width_fx(input logic [TYPE_IDX_W-1: 0] id);
+        width_fx = X_WIDTH'(obs_width(id)) <<< F;
+    endfunction
+
+    // ----------------------------------------------------------------- //
+    // Obstacle slots. Order inside the array does not matter: the collider and the renderer treat every slot independently, and `last_idx` remembers which slot holds the right-most (most recently spawned) obstacle.
+    // ----------------------------------------------------------------- //
+    logic signed [X_WIDTH-1: 0]        obs_x    [OBSTICLE_COUNT];
+    logic        [TYPE_IDX_W-1: 0]     obs_type [OBSTICLE_COUNT];
+    logic        [GAP_W-1: 0]          obs_gap  [OBSTICLE_COUNT];
+    logic        [OBSTICLE_COUNT-1: 0] obs_active;
+    logic        [SLOT_IDX_W-1: 0]     last_idx;
+
+    logic signed [X_WIDTH-1: 0]        nx_x     [OBSTICLE_COUNT];
+    logic        [OBSTICLE_COUNT-1: 0] nx_active;
+
+    logic signed [X_WIDTH-1: 0] speed_fx;
+    assign speed_fx = X_WIDTH'(i_speed);              // i_speed is always >= 0
+
+    // ----------------------------------------------------------------- //
+    // 1. / 2.  move left, retire what fell off the left edge
+    // ----------------------------------------------------------------- //
+    logic signed [X_WIDTH-1: 0] moved_x [OBSTICLE_COUNT];
+
+    always_comb begin
+        for (int i = 0; i < OBSTICLE_COUNT; i++) begin
+            moved_x[i]   = obs_x[i] - speed_fx;
+            nx_x[i]      = obs_active[i] ? moved_x[i] : obs_x[i];
+            // model.py: `if item.x + item.width < 0: to_remove += 1`
+            nx_active[i] = obs_active[i] && ((moved_x[i] + width_fx(obs_type[i])) >= 0);
+        end
+    end
+
+    // ----------------------------------------------------------------- //
+    // Free slot lookup (lowest free index wins)
+    // ----------------------------------------------------------------- //
+    logic [SLOT_IDX_W-1: 0] free_idx;
+    logic                   free_found;
+
+    always_comb begin
+        free_idx   = '0;
+        free_found = 1'b0;
+        for (int i = OBSTICLE_COUNT-1; i >= 0; i--) begin
+            if (!nx_active[i]) begin
+                free_idx   = SLOT_IDX_W'(i);
+                free_found = 1'b1;
+            end
+        end
+    end
+
+    // ----------------------------------------------------------------- //
+    // 3. spawn condition:  len(obstacles) == 0  ||  last.x + last.width + last.gap <= SCREEN_WIDTH
+    // ----------------------------------------------------------------- //
+    logic signed [X_WIDTH: 0]   last_edge;
+    logic signed [X_WIDTH: 0]   last_x;
+    logic signed [X_WIDTH: 0]   last_w;
+    logic signed [X_WIDTH: 0]   last_gap;
+    logic                       spawn_req;
+    logic                       spawn_now;
+
+    assign last_x    = (X_WIDTH+1)'(nx_x[last_idx]);                  // signed
+    assign last_w    = (X_WIDTH+1)'(width_fx(obs_type[last_idx]));    // signed, >= 0
+    assign last_gap  = signed'({1'b0, obs_gap[last_idx]});            // >= 0
+    assign last_edge = last_x + last_w + last_gap;
+
+    assign spawn_req = (nx_active == '0) || (last_edge <= SCREEN_FX_S);
+    assign spawn_now = spawn_req && free_found;
+
+    // ----------------------------------------------------------------- //
+    // Randomness: two free running LCGs, high bits only (an LCG's low bits have very short periods, the top ones are the usable part).
+    // ----------------------------------------------------------------- //
+    logic [31: 0] rnd_type_raw;
+    logic [31: 0] rnd_gap_raw;
+    logic         lcg_rst = '0; // Each game should have unique obsticles, so reseting when session is being reseted is ambigious
+
+    lcg_rand #(
+        .INIT(RNG_INIT_TYPE)
+    ) u_rng_type (
+        .i_clk      (i_clk), 
+        .i_rst      (lcg_rst), 
+        .i_next     (1'b1), 
+        .o_value    (rnd_type_raw)
+    );
+
+    lcg_rand #(
+        .MULT(1103515245), 
+        .INCR(12345), 
+        .INIT(RNG_INIT_GAP)
+    ) u_rng_gap (
+        .i_clk      (i_clk), 
+        .i_rst      (lcg_rst), 
+        .i_next     (1'b1), 
+        .o_value    (rnd_gap_raw)
+    );
+
+    logic [RND_W-1: 0] rnd_type;
+    logic [RND_W-1: 0] rnd_gap;
+    assign rnd_type = rnd_type_raw[31 -: RND_W];
+    assign rnd_gap  = rnd_gap_raw [31 -: RND_W];
+
+    // ----------------------------------------------------------------- //
+    // Type selection: rand(0, get_max_obs_by_speed(speed)). The table is sorted by min_speed, so the largest legal index is enough.
+    // ----------------------------------------------------------------- //
+    logic [TYPE_IDX_W-1: 0]     max_type_idx;
+    logic [TYPE_IDX_W-1: 0]     sel_type;
+    logic [TYPE_IDX_W: 0]       type_count;
+    logic [RND_W+TYPE_IDX_W: 0] type_scaled;
+
+    always_comb begin
+        max_type_idx = TYPE_IDX_W'(NUM_TYPES-1);
+        if (SPEED_GATED_TYPES) begin
+            max_type_idx = '0;
+            for (int i = 0; i < NUM_TYPES; i++)
+                if (obs_min_speed(TYPE_IDX_W'(i)) <= i_speed)
+                    max_type_idx = TYPE_IDX_W'(i);
+        end
+    end
+
+    // uniform over [0, max_type_idx]  ==  (rnd * (max+1)) >> RND_W
+    assign type_count  = {1'b0, max_type_idx} + 1'b1;
+    assign type_scaled = rnd_type * type_count;
+    assign sel_type    = TYPE_IDX_W'(type_scaled >> RND_W);
+
+    logic [GAP_W-1: 0]       gap_min;
+    logic [GAP_W-1: 0]       new_gap;
+    logic [GAP_W+RND_W-1: 0] gap_scaled;
+
+    // width [px] * speed [px/tick, fixed point] stays in fixed point
+    logic [GAP_W-1: 0] w_x_speed;
+    assign w_x_speed  = GAP_W'(obs_width(sel_type)) * GAP_W'(i_speed);
+    assign gap_min    = w_x_speed + (GAP_W'(obs_min_gap(sel_type)) <<< F);
+    assign gap_scaled = (gap_min >> 1) * rnd_gap;
+    assign new_gap    = gap_min + GAP_W'(gap_scaled >> RND_W);
+
+    // ----------------------------------------------------------------- //
+    // State update
+    // ----------------------------------------------------------------- //
+    always_ff @(posedge i_clk) begin
+        if (i_rst) begin
+            obs_active <= '0;
+            last_idx   <= '0;
+            for (int i = 0; i < OBSTICLE_COUNT; i++) begin
+                obs_x[i]    <= '0;
+                obs_type[i] <= '0;
+                obs_gap[i]  <= '0;
+            end
+        end
+        else if (i_tick) begin
+            for (int i = 0; i < OBSTICLE_COUNT; i++) begin
+                if (spawn_now && (SLOT_IDX_W'(i) == free_idx)) begin
+                    obs_x[i]      <= SCREEN_FX;       // enters at the right edge
+                    obs_type[i]   <= sel_type;
+                    obs_gap[i]    <= new_gap;
+                    obs_active[i] <= 1'b1;
+                end
+                else begin
+                    obs_x[i]      <= nx_x[i];
+                    obs_active[i] <= nx_active[i];
+                end
+            end
+
+            if (spawn_now)
+                last_idx <= free_idx;
+        end
+    end
+
+
+    // ----------------------------------------------------------------- //
+    // Output setup
+    // ----------------------------------------------------------------- //
+
+    assign o_obsticles_valid = obs_active;
+
+    genvar g;
+    generate
+        for (g = 0; g < OBSTICLE_COUNT; g++) begin : gen_out
+            logic signed [X_WIDTH: 0] x_lo;
+            logic signed [X_WIDTH: 0] x_hi;
+            logic [COORD_WIDTH-1: 0]  x_lo_s;
+            logic [COORD_WIDTH-1: 0]  x_hi_s;
+            logic [COORD_WIDTH-1: 0]  y_lo_s;
+            logic [COORD_WIDTH-1: 0]  y_hi_s;
+
+            assign x_lo = (X_WIDTH+1)'(obs_x[g]);
+            assign x_hi = x_lo + (X_WIDTH+1)'(width_fx(obs_type[g]));
+
+            // rect_t is unsigned: clamp the left edge at 0 (an obstacle that far
+            // left is already behind the dino, so the AABB result is unaffected)
+            // and saturate the right edge, which overflows COORD_WIDTH while the
+            // obstacle still waits off-screen on the right.
+            assign x_lo_s = (x_lo < 0)           ? '0
+                          : (x_lo > COORD_MAX_S) ? COORD_MAX
+                          : COORD_WIDTH'(x_lo);
+            assign x_hi_s = (x_hi < 0)           ? '0
+                          : (x_hi > COORD_MAX_S) ? COORD_MAX
+                          : COORD_WIDTH'(x_hi);
+
+            assign y_lo_s = COORD_WIDTH'(obs_y(obs_type[g])) <<< F;
+            assign y_hi_s = COORD_WIDTH'(obs_y(obs_type[g]) + obs_height(obs_type[g])) <<< F;
+
+            assign o_obsticles[g] = {x_lo_s, x_hi_s, y_lo_s, y_hi_s};
+
+            assign o_renderers[g] = obs_active[g] ? {obs_texture(obs_type[g]), x_lo_s, y_lo_s}
+                                                  : {TEX_NONE, {(2*COORD_WIDTH){1'b0}}};
+        end
+    endgenerate
+
 endmodule

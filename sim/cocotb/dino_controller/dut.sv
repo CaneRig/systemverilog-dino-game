@@ -62,7 +62,7 @@ module dut (
     // ------------------------------------------------------------------ //
     // Device under test
     // ------------------------------------------------------------------ //
-    dino_controller ins_dut (
+    dino_controller u_dut (
         .i_clk       (i_clk),
         .i_rst       (i_rst),
         .i_jump      (i_jump),
