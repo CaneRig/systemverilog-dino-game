@@ -102,9 +102,10 @@ package dino_pkg;
 
     // Speed related constants
     localparam logic[SPEED_WIDTH-1: 0] SPEED_DROP_COEFFICIENT = 3 * MANTISSA;
-    localparam logic[SPEED_WIDTH-1: 0] INITIAL_SPEED = 3 * MANTISSA;
-    localparam logic[SPEED_WIDTH-1: 0] ACCELERATION = MANTISSA / 32; // 1/8
-    localparam logic[SPEED_WIDTH-1: 0] MAX_SPEED = MANTISSA * 7;
+    localparam logic[SPEED_WIDTH-1: 0] INITIAL_SPEED = MANTISSA * 3;
+    localparam logic[SPEED_WIDTH-1: 0] ACCELERATION = MANTISSA / 16; // 1/8
+    localparam                         TICKS_PER_ACCELERATION = 120;
+    localparam logic[SPEED_WIDTH-1: 0] MAX_SPEED = MANTISSA * 10;
 
     // Jump related constants
     localparam logic[COORD_WIDTH-1: 0] INTIAL_JUMP_VELOCITY = 8 * MANTISSA;
@@ -114,12 +115,16 @@ package dino_pkg;
     localparam logic[COORD_WIDTH-1: 0] MAX_JUMP_HEIGHT = MANTISSA * 224 / 3; // 224/3
 
     // Dino dimentions
-    localparam dimention_t DIM_DINO_STANDING = '{width: 25, height: 28};
-    localparam dimention_t DIM_DINO_DUCK     = '{width: 25, height: 14};
+    localparam dimention_t DIM_DINO_STANDING = '{width: 25 * MANTISSA, height: 28 * MANTISSA};
+    localparam dimention_t DIM_DINO_DUCK     = '{width: 25 * MANTISSA, height: 14 * MANTISSA};
 
     /// Screen settings
     localparam int SCREEN_WIDTH =  256 + NO_RENDER_X_BORDERS;
     localparam int SCREEN_HEIGH =  128;
 
+    // -------------------------------------------------------------------------
+    // Debug
+    // -------------------------------------------------------------------------
+    localparam logic DEBUG_IMMORTAL = 0;
 
 endpackage

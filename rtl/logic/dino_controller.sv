@@ -13,17 +13,21 @@ module dino_controller
     output logic[RENDER_WIDTH-1:0]    o_render
 );
 
-    /// Types
+    // ----------------------------------------------------------------- //
+    // Types
+    // ----------------------------------------------------------------- //
     typedef enum logic[1:0] { DINO_RUN, DINO_JUMP, DINO_DUCK, DINO_DROP } dino_state_t;
 
-    /// Declaration
+    // ----------------------------------------------------------------- //
+    // Declaration
+    // ----------------------------------------------------------------- //
     // Registers
-    logic[SPEED_WIDTH-1: 0]    speed;
     logic signed[COORD_WIDTH-1: 0]    y; // y positions
     logic signed[COORD_WIDTH-1: 0]    v; // vertical velocity
-    dino_state_t               current_state;
-    logic                      reached_min_height;
-    logic                      ducking;
+    logic[SPEED_WIDTH-1: 0]           speed;
+    dino_state_t                      current_state;
+    logic                             reached_min_height;
+    logic                             ducking;
 
     // ----------------------------------------------------------------- //
     // Register next values 
@@ -159,6 +163,27 @@ module dino_controller
     // ----------------------------------------------------------------- //
     // Speed increace logic
     // ----------------------------------------------------------------- //
+    localparam ACCELERATION_COUNTER_WIDTH   = $clog2(TICKS_PER_ACCELERATION) + 1;
+    localparam ACCELERATION_COUNTER_TARGET  = ACCELERATION_COUNTER_WIDTH'(TICKS_PER_ACCELERATION);
+
+    logic[ACCELERATION_COUNTER_WIDTH-1: 0]  acceleration_counter;
+    logic[SPEED_WIDTH-1: 0]                 speed_accelerated;
+    logic                                   should_accelerate;
+
+    always_ff @(posedge i_clk) begin
+        if(i_rst) begin
+            acceleration_counter <= '0;
+        end else if (i_tick) begin
+            if(should_accelerate) begin
+                acceleration_counter <= '0;
+            end else begin
+                acceleration_counter <= acceleration_counter + ACCELERATION_COUNTER_WIDTH'(1);
+            end
+        end
+    end
+
+    assign should_accelerate = acceleration_counter == ACCELERATION_COUNTER_WIDTH;
+
     add_saturation#(
         .WIDTH(SPEED_WIDTH),
         .MIN_VALUE(0),
@@ -166,8 +191,10 @@ module dino_controller
     ) u_speed_adder (
         .i_a(speed),
         .i_b(ACCELERATION),
-        .o_sum(speed_next)
+        .o_sum(speed_accelerated)
     );
+    // We accelerate every `TICKS_PER_ACCELERATION` ticks
+    assign speed_next = (should_accelerate)? speed_accelerated : speed; 
 
     // ----------------------------------------------------------------- //
     /// Dimention output

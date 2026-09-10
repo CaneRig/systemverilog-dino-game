@@ -32,7 +32,7 @@ module collision_tester
             o_collide <= '0;
         end
         else begin
-            o_collide <= is_collided & '0; 
+            o_collide <= is_collided & ~DEBUG_IMMORTAL; 
         end 
     end
 

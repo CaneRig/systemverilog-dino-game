@@ -64,9 +64,9 @@ module obsticle_generator
     localparam logic signed [X_WIDTH-1: 0] SCREEN_FX                 = X_WIDTH'(SCREEN_WIDTH * MANTISSA);
     localparam logic signed [X_WIDTH: 0]   SCREEN_FX_S               = (X_WIDTH+1)'(SCREEN_WIDTH * MANTISSA);
     localparam logic signed [X_WIDTH: 0]   COORD_MAX_S               = (X_WIDTH+1)'((1 << COORD_WIDTH) - 1);
-    localparam logic [SPEED_WIDTH-1: 0]    PTERO_MIN_SPEED           = SPEED_WIDTH'(MAX_SPEED/2);   // 8.5
-    localparam logic [SPEED_WIDTH-1: 0]    LARGE_CACTUS_MIN_SPEED    = SPEED_WIDTH'(MAX_SPEED/4);   // 4.25
-    localparam logic [SPEED_WIDTH-1: 0]    LARGE_X3_CACTUSS_MIN_SPEED= SPEED_WIDTH'(MAX_SPEED*2/5); // 5.2 
+    localparam logic [SPEED_WIDTH-1: 0]    LARGE_CACTUS_MIN_SPEED    = SPEED_WIDTH'(MANTISSA * 4);          // 4.0
+    localparam logic [SPEED_WIDTH-1: 0]    LARGE_X3_CACTUSS_MIN_SPEED= SPEED_WIDTH'(MANTISSA * 25 / 6);     // 4.3
+    localparam logic [SPEED_WIDTH-1: 0]    PTERO_MIN_SPEED           = SPEED_WIDTH'(MANTISSA * 5);     // 8.5
 
 
 
@@ -75,20 +75,20 @@ module obsticle_generator
     // ----------------------------------------------------------------- //
     function automatic logic [7: 0] obs_width(input logic [TYPE_IDX_W-1: 0] id);
         case (id)
-            3'd0: obs_width = 8'd16;   // small cactus x1
-            3'd1: obs_width = 8'd30;   // small cactus x2
-            3'd2: obs_width = 8'd24;   // large cactus x1
-            3'd3: obs_width = 8'd45;   // large cactus x2
-            3'd4: obs_width = 8'd60;   // large cactus x3
-            default: obs_width = 8'd30; // pterodactyl
+            3'd0: obs_width     = 8'd11;   // small cactus x1
+            3'd1: obs_width     = 8'd20;   // small cactus x2
+            3'd2: obs_width     = 8'd16;   // large cactus x1
+            3'd3: obs_width     = 8'd30;   // large cactus x2
+            3'd4: obs_width     = 8'd40;   // large cactus x3
+            default: obs_width  = 8'd20; // pterodactyl
         endcase
     endfunction
 
     function automatic logic [7: 0] obs_height(input logic [TYPE_IDX_W-1: 0] id);
         case (id)
-            3'd0, 3'd1:         obs_height = 8'd29;  // small cacti
-            3'd2, 3'd3, 3'd4:   obs_height = 8'd33;  // large cacti
-            default:            obs_height = 8'd34;     // pterodactyl
+            3'd0, 3'd1:         obs_height = 8'd19;  // small cacti
+            3'd2, 3'd3, 3'd4:   obs_height = 8'd22;  // large cacti
+            default:            obs_height = 8'd23;  // pterodactyl
         endcase
     endfunction
 
@@ -103,7 +103,7 @@ module obsticle_generator
     endfunction
 
     function automatic logic [7: 0] obs_min_gap(input logic [TYPE_IDX_W-1: 0] id);
-        obs_min_gap = (id >= 3'd5) ? 8'd150 : 8'd120;
+        obs_min_gap = (id >= 3'd5) ? 8'd150 : 8'd100;
     endfunction
 
     function automatic logic [SPEED_WIDTH-1: 0] obs_min_speed(input logic [TYPE_IDX_W-1: 0] id);

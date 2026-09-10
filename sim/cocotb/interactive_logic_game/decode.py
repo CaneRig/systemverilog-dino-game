@@ -193,8 +193,8 @@ def _build_texture_size():
         sizes.setdefault(code, (sv_pkg.lookup(_OBS["width"], type_id),
                                 sv_pkg.lookup(_OBS["height"], type_id)))
 
-    stand = (DIM_DINO_STANDING["width"], DIM_DINO_STANDING["height"])
-    duck = (DIM_DINO_DUCK["width"], DIM_DINO_DUCK["height"])
+    stand = (DIM_DINO_STANDING["width"] // MANTISSA, DIM_DINO_STANDING["height"] // MANTISSA)
+    duck = (DIM_DINO_DUCK["width"] // MANTISSA, DIM_DINO_DUCK["height"] // MANTISSA)
     for name in ("TEX_DINO_RUN", "TEX_DINO_IDLE", "TEX_DINO_IDLE1"):
         if name in _TEX:
             sizes[_TEX[name]] = stand

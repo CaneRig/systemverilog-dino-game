@@ -82,7 +82,13 @@ def main() -> int:
             try:
                 view.draw(decode_snapshot(msg["frame"]))
             except Exception as exc:            # noqa: BLE001
-                log(f"draw failed: {exc!r}")
+                import traceback
+                log(f"draw failed: {exc!r} {'\n'.join(traceback.format_exception(exc))}")
+                log(f'Frame: {decode_snapshot(msg["frame"])}')
+                for slot, obs in enumerate(decode_snapshot(msg["frame"])["obstacles"]):
+                    w, h = obs.size
+                    log(f'{obs.x_px}, {obs.y_px}, {w}, {h}')
+
                 status = 5
                 break
             view.tick_realtime(fps)
