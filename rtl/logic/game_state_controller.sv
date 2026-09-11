@@ -1,5 +1,3 @@
-`timescale 1ns / 1ps
-
 // Game state FSM for the dino game.
 //
 // States: GAME_IDLE -> GAME_RUNNING <-> GAME_PAUSED
@@ -8,8 +6,9 @@
 // i_jump / i_duck / i_pause are treated as *events*: only a 0->1 transition is
 // acted on, so a button held down for many clocks produces a single action.
 // i_gameover is treated as a level, since it comes from the collision detector.
+import dino_pkg::*;
+
 module game_state_controller
-    import dino_pkg::*;
 (
     input  logic        i_clk,
     input  logic        i_rst,   

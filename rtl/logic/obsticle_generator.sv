@@ -20,8 +20,9 @@
 //  ground line, matching model.py's draw call
 //  (DRAW_REGION_BEGIN + DRAW_REGION_HEIGHT - y - height).
 // =============================================================================
+import dino_pkg::*;
+
 module obsticle_generator
-    import dino_pkg::*;
 #(
     // 1 -> a type may only be picked once i_speed reached its min_speed, so
     //      pterodactyls show up late (this is what the sorted OBSTACLES table

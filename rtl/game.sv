@@ -1,10 +1,12 @@
+import dino_pkg::*;
+
 module game 
-    import dino_pkg::*;
 (
     input i_clk,
     input i_rst,
     input i_jump,
     input i_duck,
+    input i_pause,
 
     output[COLOR_DEPTH-1: 0] o_r,
     output[COLOR_DEPTH-1: 0] o_g,
@@ -42,6 +44,7 @@ module game
         .i_rst(grst),
         .i_jump(i_jump),
         .i_duck(i_duck),
+        .i_pause(i_pause),
 
         .o_dino_render(dino_renderer),
         .o_obsticles(obsticles_renderer),
@@ -49,6 +52,7 @@ module game
     );
 
     // Game renderer
+	 /*
     game_renderer u_renderer (
         .i_clk(i_clk),
         .i_rst(i_rst),
@@ -64,5 +68,12 @@ module game
         .o_hs(o_hs),
         .o_vs(o_vs)
     );
+	 */
+
+    assign o_r = '0;
+    assign o_g = '0;
+    assign o_b = '0;
+    assign o_hs = '0;
+    assign o_vs = '0;
 
 endmodule

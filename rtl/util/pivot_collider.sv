@@ -1,6 +1,7 @@
 // Turns a bottom-left pivot plus a size into an AABB rectangle
+import dino_pkg::*;
+
 module pivot_collider
-    import dino_pkg::*;
 (
     input [COORD_WIDTH-1: 0] i_x, // Bottom-left x coordinate of the collision box
     input [COORD_WIDTH-1: 0] i_y, // Bottom-left y coordinate of the collidion box

@@ -1,5 +1,6 @@
+import dino_pkg::*;
+
 module dino_controller
-    import dino_pkg::*;
 (
     input i_clk,
     input i_rst,
@@ -200,15 +201,17 @@ module dino_controller
     /// Dimention output
     // ----------------------------------------------------------------- //
     logic[COORD_WIDTH-1: 0] dino_height;
-    localparam logic[COORD_WIDTH-1: 0] dino_width = DIM_DINO_STANDING.width;
+    logic[COORD_WIDTH-1: 0] dino_width;
     texture_t dino_texture;
 
     always_ff @( posedge i_clk ) begin
         if(i_rst | ~ducking) begin // standing dino
             dino_height  <= DIM_DINO_STANDING.height;
+				dino_width	 <= DIM_DINO_STANDING.width;
             dino_texture <= TEX_DINO_RUN;
         end else begin // laying dino
             dino_height  <= DIM_DINO_DUCK.height;
+				dino_width	 <= DIM_DINO_DUCK.width;
             dino_texture <= TEX_DINO_DUCK;
         end
     end

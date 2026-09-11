@@ -1,5 +1,6 @@
+import dino_pkg::*;
+
 module background_generator
-    import dino_pkg::*;
 (
     input i_clk,
     input i_rst,

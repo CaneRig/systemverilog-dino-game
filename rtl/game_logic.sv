@@ -1,6 +1,7 @@
 // module handling all game logic
+import dino_pkg::*;
+
 module game_logic 
-    import dino_pkg::*;
 (
     input i_clk, 
     input i_rst,

@@ -1,7 +1,6 @@
-// 
+import dino_pkg::*;
 
-module collision_tester 
-    import dino_pkg::*;
+module collision_tester
 (
         input i_clk,
         input i_rst,

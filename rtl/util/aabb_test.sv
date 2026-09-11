@@ -1,6 +1,7 @@
 // idea from https://kishimotostudios.com/articles/aabb_collision/
+import dino_pkg::*;
+
 module aabb_test
-    import dino_pkg::*;
 (
     input i_clk,
     input i_rst,
