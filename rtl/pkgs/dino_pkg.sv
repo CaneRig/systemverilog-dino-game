@@ -119,8 +119,16 @@ package dino_pkg;
     localparam dimention_t DIM_DINO_DUCK     = '{width: 25 * MANTISSA, height: 14 * MANTISSA};
 
     /// Screen settings
-    localparam int SCREEN_WIDTH =  256 + NO_RENDER_X_BORDERS;
-    localparam int SCREEN_HEIGH =  128;
+    localparam SCREEN_WIDTH       =  256 + NO_RENDER_X_BORDERS;
+    localparam SCREEN_HEIGH       =  128;
+
+    localparam SCREEN_COORD_WIDTH = $clog2(SCREEN_WIDTH);
+
+    typedef enum logic[1: 0] { 
+        SCREEN_COLOR_NONE,
+        SCREEN_COLOR_SKY,
+        SCREEN_COLOR_FG
+    } screen_color;
 
     // -------------------------------------------------------------------------
     // Debug

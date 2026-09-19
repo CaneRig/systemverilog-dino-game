@@ -3,8 +3,8 @@ module screen_overlay
 (
     input i_clk,
     input i_rst,
-    input[COORD_WIDTH-1: 0] i_x,
-    input[COORD_WIDTH-1: 0] i_y,
+    input[SCREEN_COORD_WIDTH-1: 0] i_x,
+    input[SCREEN_COORD_WIDTH-1: 0] i_y,
     input[1: 0] i_background,
     input[DECOR_COUNT-1: 0][RENDER_WIDTH-1: 0] i_decor,
     input[RENDER_WIDTH-1: 0] i_dino,
