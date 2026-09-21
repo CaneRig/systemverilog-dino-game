@@ -95,7 +95,7 @@ package dino_pkg;
 
     // Artificial borders on X axis outside of nothing is rendered.
     //It has done for simplified renderer: no render region clipping
-    localparam logic[COORD_WIDTH-1: 0] NO_RENDER_X_BORDERS          = 60;  
+    localparam logic[COORD_WIDTH-1: 0] NO_RENDER_X_BORDERS          = 120;  
     localparam logic[COORD_WIDTH-1: 0] NO_RENDER_X_BORDERS_COORD    = NO_RENDER_X_BORDERS * MANTISSA;  
 
     localparam logic[COORD_WIDTH-1: 0] DINO_X_POS = 10 + NO_RENDER_X_BORDERS_COORD;
@@ -115,12 +115,12 @@ package dino_pkg;
     localparam logic[COORD_WIDTH-1: 0] MAX_JUMP_HEIGHT = MANTISSA * 224 / 3; // 224/3
 
     // Dino dimentions
-    localparam dimention_t DIM_DINO_STANDING = '{width: 25 * MANTISSA, height: 28 * MANTISSA};
-    localparam dimention_t DIM_DINO_DUCK     = '{width: 25 * MANTISSA, height: 14 * MANTISSA};
+    localparam dimention_t DIM_DINO_STANDING = '{width: 50 * MANTISSA, height: 46 * MANTISSA};
+    localparam dimention_t DIM_DINO_DUCK     = '{width: 50 * MANTISSA, height: 28 * MANTISSA};
 
     /// Screen settings
-    localparam SCREEN_WIDTH       =  256 + NO_RENDER_X_BORDERS;
-    localparam SCREEN_HEIGH       =  128;
+    localparam SCREEN_WIDTH       =  512 + NO_RENDER_X_BORDERS;
+    localparam SCREEN_HEIGH       =  256;
 
     localparam SCREEN_COORD_WIDTH = $clog2(SCREEN_WIDTH);
 
