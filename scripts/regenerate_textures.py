@@ -5,6 +5,8 @@ import subprocess
 from itertools import chain
 import argparse
 import json
+import math
+import re
 
 PROJ_PTH = Path(__file__).parent.parent.resolve()
 SPRITE_SRC_PTH = PROJ_PTH / 'model/sprites'
@@ -33,7 +35,7 @@ entries = [
     Entry(
         'dino', '', 'dino',
         [
-            'dino_stand.png', 'dino_blink.png', 'dino_run_1.png', 'dino_run_2.png', 'dino_duck_1.png', 'dino_duck_2.png', 'dino_ahui.png' 
+            'stand.png', 'blink.png', 'run_1.png', 'run_2.png', 'duck_1.png', 'duck_2.png', 'ahui.png' 
         ]
     ),
     Entry(
@@ -51,7 +53,7 @@ entries = [
     Entry(
         'horizon', '', 'horizon',
         [
-            'flat.png', 'single.png', 'up-down.png', 'up-up.png'
+            'flat.png', 'single.png', 'up_down.png', 'up_up.png'
         ]
     ),
     Entry(
@@ -69,6 +71,45 @@ entries = [
 ]
 
 
+def generate_enum(entry: Entry):
+    width = int(math.ceil(math.log2(len(entry.sources))))
+
+    if width == 1:
+        return '' # signle image, skip
+    
+    type = 'logic'
+    name = f'TEX_ANIM_{entry.module.upper()}'
+
+    sources = []
+    rule = r'[a-zA-Z0-9_]+'
+    for i in entry.sources:
+        j = str(i).split('.')[0]
+        if not re.fullmatch(rule, j):
+            raise Exception(f'File from {entry.module}: \"{i}\" has invalid name')
+        
+        sources.append(f'{j.upper()}')
+    
+    mlen = max(map(len, sources))
+    for i, v in enumerate(sources):
+        sources[i] = f'{v}{' '*(mlen - len(v))} = {width}\'d{i}'
+
+    content = [f'{name}_{i}' for i in sources]
+
+    if width == 2:
+        pass # we can get with the single wire
+    else:
+        type += f'[{width}: 0]'
+    
+    code = f'''
+    typedef enum {type} {{
+        {',\n        '.join(content)}
+    }} {name};
+    '''
+
+    return code
+# typedef enum logic {  } name; 
+
+
 def args_list():
     ls = []
     for e in entries:
@@ -82,8 +123,10 @@ def args_list():
         js['sources'] = e.get_sources()
         
         ls.append(js)
+
+        print(generate_enum(e))
     js = json.dumps(ls, indent=3, default=str)
-    print(js)
+    # print(js)
 
 def args_clean():
     def rm_tree(f: Path):
