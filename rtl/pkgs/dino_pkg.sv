@@ -57,8 +57,6 @@ package dino_pkg;
     localparam COLLIDEDED_COUNT  = OBSTICLE_COUNT;
     localparam DECOR_COUNT       = 5;
     localparam COLLIDER_WIDTH    = COORD_WIDTH*4;
-    localparam resolution_t ANCHOR   = '{x: 1, y: 1};
-    localparam resolution_t HIANCHOR = '{x: 1, y: 2};
 
     // -------------------------------------------------------------------------
     // Derived types (depend on the widths above)

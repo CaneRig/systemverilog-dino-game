@@ -26,7 +26,9 @@ module game_logic
     gametick_generator u_gametick (
         .i_clk          (i_clk),
         .i_rst          (session_rst),
-        .i_should_play  (should_play)
+        .i_should_play  (should_play),
+
+        .o_tick         (game_tick)
     );
 
     // ----------------------------------------------------------------- //
