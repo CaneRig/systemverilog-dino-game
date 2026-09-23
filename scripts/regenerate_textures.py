@@ -3,12 +3,12 @@ from pathlib import Path
 import dataclasses
 import subprocess
 from itertools import chain
+import argparse
+import json
 
 PROJ_PTH = Path(__file__).parent.parent.resolve()
 SPRITE_SRC_PTH = PROJ_PTH / 'model/sprites'
 SPRITE_DST_PTH = PROJ_PTH / 'rtl/renderer/textures'
-
-SPRITE_DST_PTH.mkdir(exist_ok=True)
 
 SCRIPT_PTH = PROJ_PTH / 'scripts/sprite_gen.py'
 
@@ -18,6 +18,15 @@ class Entry:
     dst: Path
     module: str
     sources: list[str]
+
+    def get_src_path(self) -> Path:
+        return SPRITE_SRC_PTH / self.src 
+    
+    def get_dst_path(self) -> Path:
+        return SPRITE_DST_PTH / self.dst
+
+    def get_sources(self) -> list[Path]:
+        return [(self.get_src_path() / i).absolute() for i in self.sources]
 
 
 entries = [
@@ -60,17 +69,61 @@ entries = [
 ]
 
 
-if __name__ == '__main__':
+def args_list():
+    ls = []
+    for e in entries:
+        js = dataclasses.asdict(e)
+        js = {
+            'src': e.get_src_path(),
+            'dst': e.get_dst_path(),
+            'module': f'tex_{e.module}',
+            'sources': e.get_sources()
+        }
+        js['sources'] = e.get_sources()
+        
+        ls.append(js)
+    js = json.dumps(ls, indent=3, default=str)
+    print(js)
+
+def args_clean():
+    def rm_tree(f: Path):
+        if f.is_file(follow_symlinks=False):
+            print(f'Removing: {f}')
+            f.unlink()
+        else:
+            for c in f.iterdir():
+                rm_tree(c)
+            print(f'Removing: {f}')
+            f.rmdir()
+
+    rm_tree(SPRITE_DST_PTH)
+
+def main():
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument('--clean', action='store_true', help='Remove previous textures')
+    parser.add_argument('-l', '--list', action='store_true', help='List registered textures')
+
+    args = parser.parse_args()
+
+    if args.list:
+        args_list()
+        return
+
+    if args.clean:
+        args_clean()
+    SPRITE_DST_PTH.mkdir(exist_ok=True)
+
     for e in entries:
         # python3 sprite_gen.py run0.png run1.png run2.png -o out -n dino  
-        sources = [SPRITE_SRC_PTH / e.src / i for i in e.sources]
+        sources = e.get_sources()
 
         for i in sources:
             if not i.exists():
                 raise FileNotFoundError(f'File not exists: \"{i}\"')
 
         args = [
-            'python', SCRIPT_PTH, *sources, '-o', SPRITE_DST_PTH / e.dst, '-n', f'tex_{e.module}'
+            'python', SCRIPT_PTH, *sources, '-o', e.get_dst_path(), '-n', f'tex_{e.module}'
         ]
 
         print('Executing: ', *args)
@@ -85,3 +138,7 @@ if __name__ == '__main__':
     for i in chain( SPRITE_DST_PTH.glob('*.json'), 
                     SPRITE_DST_PTH.glob('*.png')):
         clean_file(i)
+
+
+if __name__ == '__main__':
+    main()
