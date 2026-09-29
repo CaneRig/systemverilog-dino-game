@@ -1,5 +1,12 @@
 import dino_pkg::*;
 
+// =============================================================================
+// texture_controller.sv
+// An controller for texture sampling that manages the 
+// - positioning
+// - out-of bounds scenario
+//// =============================================================================
+
 module texture_controller #(
     parameter  int          IMAGE_WIDTH  = 8,
     parameter  int          IMAGE_HEIGHT = 8,
@@ -13,11 +20,11 @@ module texture_controller #(
 
     input  wire                          i_valid,
 
-    input  wire [SCREEN_COORD_WIDTH-1:0] i_px,
-    input  wire [SCREEN_COORD_WIDTH-1:0] i_py,
+    input  wire [SCREEN_COORD_WIDTH-1:0] i_px, // Pixel position
+    input  wire [SCREEN_COORD_WIDTH-1:0] i_py, // Pixel position
 
-    input  wire [COORD_WIDTH-1:0]        i_tx,
-    input  wire [COORD_WIDTH-1:0]        i_ty,
+    input  wire [COORD_WIDTH-1:0]        i_tx, // Texture position 
+    input  wire [COORD_WIDTH-1:0]        i_ty, // Texture posiiton
 
     // Texture row supplied by the parent LUT, selected by uy.
     input  wire [IMAGE_WIDTH-1:0]        hline_color,

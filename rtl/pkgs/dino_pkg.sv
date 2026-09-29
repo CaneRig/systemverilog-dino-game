@@ -120,7 +120,7 @@ package dino_pkg;
     localparam SCREEN_WIDTH       =  512 + NO_RENDER_X_BORDERS;
     localparam SCREEN_HEIGH       =  256;
 
-    localparam SCREEN_COORD_WIDTH = $clog2(SCREEN_WIDTH);
+    localparam SCREEN_COORD_WIDTH = $clog2(SCREEN_WIDTH) + 1; // +1 for safity reasons
 
     typedef enum logic[1: 0] { 
         SCREEN_COLOR_NONE,

@@ -70,6 +70,30 @@ entries = [
             '0.png', '1.png', '2.png'
         ]
     ),
+    Entry(
+        '', '', 'cloud',
+        [
+            'cloud.png'
+        ]
+    ),
+    Entry(
+        '', '', 'game_over',
+        [
+            'game_over.png'
+        ]
+    ),
+    Entry(
+        '', '', 'paused',
+        [
+            'paused.png'
+        ]
+    ),
+    Entry(
+        'cacti', '', 'cacti',
+        [
+            'small_x1.png', 'small_x2.png', 'large_x1.png', 'large_x2.png', 'large_x3.png'
+        ]
+    )
 ]
 
 
