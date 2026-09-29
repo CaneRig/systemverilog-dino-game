@@ -121,11 +121,8 @@ def generate_enum(entry: Entry) -> str:
 
     content = [f'{name}_{i}' for i in sources]
 
-    if width == 2:
-        pass # we can get with the single wire
-    else:
-        type += f'[{width}: 0]'
-    
+    type += f'[{width-1}: 0]'
+
     code = f'''
     // {entry.module}
     typedef enum {type} {{

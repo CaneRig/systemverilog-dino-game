@@ -5,7 +5,7 @@
 package animaiton_keys;
     
     // dino
-    typedef enum logic[3: 0] {
+    typedef enum logic[2: 0] {
         TEX_ANIM_DINO_STAND  = 3'd0,
         TEX_ANIM_DINO_BLINK  = 3'd1,
         TEX_ANIM_DINO_RUN_1  = 3'd2,
@@ -18,7 +18,7 @@ package animaiton_keys;
 
 
     // number
-    typedef enum logic[4: 0] {
+    typedef enum logic[3: 0] {
         TEX_ANIM_NUMBER_0 = 4'd0,
         TEX_ANIM_NUMBER_1 = 4'd1,
         TEX_ANIM_NUMBER_2 = 4'd2,
@@ -36,7 +36,7 @@ package animaiton_keys;
 
 
     // moon
-    typedef enum logic[3: 0] {
+    typedef enum logic[2: 0] {
         TEX_ANIM_MOON_0 = 3'd0,
         TEX_ANIM_MOON_1 = 3'd1,
         TEX_ANIM_MOON_2 = 3'd2,
@@ -50,7 +50,7 @@ package animaiton_keys;
 
 
     // horizon
-    typedef enum logic {
+    typedef enum logic[1: 0] {
         TEX_ANIM_HORIZON_FLAT    = 2'd0,
         TEX_ANIM_HORIZON_SINGLE  = 2'd1,
         TEX_ANIM_HORIZON_UP_DOWN = 2'd2,
@@ -60,7 +60,7 @@ package animaiton_keys;
 
 
     // star
-    typedef enum logic {
+    typedef enum logic[1: 0] {
         TEX_ANIM_STAR_0 = 2'd0,
         TEX_ANIM_STAR_1 = 2'd1,
         TEX_ANIM_STAR_2 = 2'd2
