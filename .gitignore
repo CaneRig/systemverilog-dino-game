@@ -6,3 +6,8 @@ synth/A
 
 sim/build
 sim/results
+
+# generated fresh from the RTL by gen_dut.py -- never pre-add these
+sim/cocotb/texture_visualizer/dut.sv
+sim/cocotb/texture_visualizer/modules.json
+sim/cocotb/texture_visualizer/test.json

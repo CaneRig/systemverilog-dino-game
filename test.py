@@ -23,7 +23,6 @@ The simulator is resolved in this order:
     --sim argument  >  SIM env var  >  SIM entry in .env  >  DEFAULT_SIM
 """
 
-from __future__ import annotations
 
 import argparse
 import json

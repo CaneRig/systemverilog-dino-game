@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Regenerate dut.sv / test.json / modules.json from the current RTL, then run
-the test. Use this instead of calling test.py directly and you never have to
-remember gen_dut.py.
+"""Regenerate dut.sv / modules.json / test.json from the current RTL, then run
+the test. Use this instead of calling test.py directly -- the texture set is
+never pre-added, it's (re)discovered every time.
 
-    python3 sim/cocotb/texture_visualizer/run.py            # headless
-    python3 sim/cocotb/texture_visualizer/run.py --gui      # pygame viewer
-    python3 sim/cocotb/texture_visualizer/run.py -k test_reset -w
+    python3 sim/cocotb/texture_visualizer/run.py            # pygame viewer
+    python3 sim/cocotb/texture_visualizer/run.py --no-gui    # headless: loop
+                                                              # every texture,
+                                                              # run all checks
+    python3 sim/cocotb/texture_visualizer/run.py -w
 """
 
 from __future__ import annotations
@@ -23,13 +25,16 @@ NAME = HERE.name
 def main() -> int:
     args = sys.argv[1:]
     env = dict(os.environ)
-    if "--gui" in args:
-        args.remove("--gui")
-        env["TEX_GUI"] = "1"
+    if "--no-gui" in args:
+        args.remove("--no-gui")
+        env["TEX_GUI"] = "0"
+    else:
+        env.setdefault("TEX_GUI", "1")
 
     print(f"[run] regenerating {NAME} from RTL")
-    if subprocess.call([sys.executable, str(HERE / "gen_dut.py")], cwd=ROOT) != 0:
-        return 1
+    rc = subprocess.call([sys.executable, str(HERE / "gen_dut.py")], cwd=ROOT)
+    if rc != 0:
+        return rc
 
     cmd = [sys.executable, str(ROOT / "test.py"), NAME, *args]
     print(f"[run] {' '.join(cmd)}")

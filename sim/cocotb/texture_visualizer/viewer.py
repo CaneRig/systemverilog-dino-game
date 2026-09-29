@@ -1,34 +1,57 @@
 #!/usr/bin/env python3
-"""Pygame texture viewer. Runs as a child of the cocotb test and talks to it
-over stdin/stdout with one JSON object per line.
+"""Pygame texture viewer. Runs as a child process of the cocotb testbench,
+talking over stdin/stdout with one JSON object per line (see testbench.py's
+GuiLink):
 
   in  : {"type":"modules","mods":[...]}
-        {"type":"image","idx":i,"name":s,"frame":f,"margin":m,"pixels":[[code]]}
-  out : {"cmd":"open","idx":i,"frame":f}
+        {"type":"image","idx":i,"name":s,"frame":f,"margin":m,
+         "pan_u":u,"pan_v":v,"pixels":[[code]]}
+  out : {"cmd":"open","idx":i,"frame":f,"pan_u":u,"pan_v":v}
         {"cmd":"quit"}
 
-Keys: up/down pick a texture, enter opens it, left/right change frame,
-      v cycles combined/color/transparency, escape goes back, q quits.
+Toggles:
+    up/down   pick a texture in the list
+    enter     open the selected texture
+    p         show/hide texture parts (the tex_*_parts/ leaf modules that get
+              combined into one sprite) -- off by default, so the list starts
+              showing every discovered module, composites and parts alike
+    v         cycle view: combined / color / transparency
+    [ / ]     pan the sample window by a large step, to eyeball deep
+              out-of-bounds coordinates
+    0         reset the pan back to (0, 0)
+    escape    back to the list
+    q         quit
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 
-import pygame
+# pygame (and any stray print()) writes to stdout on import, which would
+# corrupt the JSON-line protocol. Take a private duplicate of fd 1 for the
+# protocol before importing pygame, then point fd 1 at stderr.
+_PROTOCOL = os.fdopen(os.dup(1), "w")
+os.dup2(2, 1)
+sys.stdout = sys.stderr
 
-TRANSPARENT, C_NONE, C_BG, C_FG = 0, 1, 2, 3
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+
+import pygame  # noqa: E402
+
+TRANSPARENT = 0
 VIEWS = ("combined", "color", "transparency")
+PAN_STEP = 200
 
 BG = (24, 24, 28)
-FGCOL = {TRANSPARENT: (24, 24, 28), C_NONE: (70, 70, 80),
-         C_BG: (215, 215, 215), C_FG: (240, 120, 60)}
+# code 0 = transparent, 1 = SCREEN_COLOR_SKY, 2 = SCREEN_COLOR_FG (dino_pkg)
+COLOR_OF = {TRANSPARENT: (24, 24, 28), 1: (135, 206, 235), 2: (240, 120, 60)}
 
 
 def send(obj: dict) -> None:
-    sys.stdout.write(json.dumps(obj) + "\n")
-    sys.stdout.flush()
+    _PROTOCOL.write(json.dumps(obj) + "\n")
+    _PROTOCOL.flush()
 
 
 def recv() -> dict | None:
@@ -40,20 +63,26 @@ def pixel_color(c: int, view: str) -> tuple[int, int, int]:
     if view == "transparency":
         return (40, 40, 45) if c == TRANSPARENT else (230, 230, 230)
     if view == "color":
-        return (30, 30, 35) if c in (TRANSPARENT, C_NONE) else FGCOL[c]
-    return FGCOL[c]
+        return (30, 30, 35) if c == TRANSPARENT else COLOR_OF.get(c, (255, 0, 255))
+    return COLOR_OF.get(c, (255, 0, 255))
 
 
-def draw_list(scr, font, mods: list[dict], cur: int) -> None:
+def is_part(m: dict) -> bool:
+    return "_parts/" in m["path"]
+
+
+def draw_list(scr, font, visible: list[tuple[int, dict]], cur: int, hide_parts: bool) -> None:
     scr.fill(BG)
-    scr.blit(font.render("textures  (up/down, enter, q)", True, (255, 255, 255)), (16, 12))
-    for i, m in enumerate(mods):
+    scr.blit(font.render(
+        f"textures  (up/down select, enter open, p parts: {'hidden' if hide_parts else 'shown'}, q quit)",
+        True, (255, 255, 255)), (16, 12))
+    for i, (_, m) in enumerate(visible):
         sel = i == cur
         col = (255, 200, 90) if sel else (190, 190, 190)
         nf = 1 << m["frame_bits"] if m["frame_bits"] else 1
-        txt = f"{'>' if sel else ' '} {m['name']:<16} {m['width']}x{m['height']}  frames={nf}"
-        scr.blit(font.render(txt, True, col), (16, 44 + i * 22))
-        scr.blit(font.render(m["path"], True, (110, 110, 120)), (40, 44 + len(mods) * 22 + 8 + i * 18))
+        tag = " [part]" if is_part(m) else ""
+        txt = f"{'>' if sel else ' '} {m['name']:<20} {m['width']}x{m['height']}  frames={nf}{tag}"
+        scr.blit(font.render(txt, True, col), (16, 44 + i * 20))
     pygame.display.flip()
 
 
@@ -72,14 +101,18 @@ def draw_image(scr, font, img: dict, view: str) -> None:
 
     # outline the sprite itself, inside the out-of-bounds margin
     m = img["margin"]
-    pygame.draw.rect(scr, (90, 160, 255),
-                     (ox + m * scale, oy + m * scale,
-                      (w - 2 * m) * scale, (h - 2 * m) * scale), 1)
+    if img["pan_u"] == 0 and img["pan_v"] == 0:
+        pygame.draw.rect(scr, (90, 160, 255),
+                         (ox + m * scale, oy + m * scale,
+                          (w - 2 * m) * scale, (h - 2 * m) * scale), 1)
 
-    scr.blit(font.render(f"{img['name']}   frame {img['frame']}   view: {view}",
-                         True, (255, 255, 255)), (16, 14))
-    scr.blit(font.render("left/right frame   v view   esc back   q quit",
-                         True, (140, 140, 150)), (16, 38))
+    scr.blit(font.render(
+        f"{img['name']}   frame {img['frame']}   view: {view}   "
+        f"pan: ({img['pan_u']}, {img['pan_v']})",
+        True, (255, 255, 255)), (16, 14))
+    scr.blit(font.render(
+        "left/right frame   v view   [ ] pan far   0 reset pan   esc back   q quit",
+        True, (140, 140, 150)), (16, 38))
     pygame.display.flip()
 
 
@@ -90,20 +123,27 @@ def main() -> None:
     mods = first["mods"]
 
     pygame.init()
-    scr = pygame.display.set_mode((760, 620))
+    scr = pygame.display.set_mode((820, 640))
     pygame.display.set_caption("tex viewer")
     font = pygame.font.SysFont("monospace", 15)
     clock = pygame.time.Clock()
 
     cur, view, img = 0, VIEWS[0], None
+    pan_u = pan_v = 0
+    hide_parts = False  # off by default: show every discovered module
+
+    def visible_mods() -> list[tuple[int, dict]]:
+        return [(i, m) for i, m in enumerate(mods) if not hide_parts or not is_part(m)]
 
     def request(idx: int, frame: int) -> dict | None:
-        send({"cmd": "open", "idx": idx, "frame": frame})
+        send({"cmd": "open", "idx": idx, "frame": frame, "pan_u": pan_u, "pan_v": pan_v})
         msg = recv()
         return msg if msg and msg.get("type") == "image" else None
 
     running = True
     while running:
+        visible = visible_mods()
+        cur = min(cur, max(0, len(visible) - 1))
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
                 running = False
@@ -112,12 +152,16 @@ def main() -> None:
                 if k == pygame.K_q:
                     running = False
                 elif img is None:
-                    if k == pygame.K_DOWN:
-                        cur = (cur + 1) % len(mods)
-                    elif k == pygame.K_UP:
-                        cur = (cur - 1) % len(mods)
-                    elif k in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                        img = request(cur, 0)
+                    if k == pygame.K_DOWN and visible:
+                        cur = (cur + 1) % len(visible)
+                    elif k == pygame.K_UP and visible:
+                        cur = (cur - 1) % len(visible)
+                    elif k == pygame.K_p:
+                        hide_parts = not hide_parts
+                        cur = 0
+                    elif k in (pygame.K_RETURN, pygame.K_KP_ENTER) and visible:
+                        pan_u = pan_v = 0
+                        img = request(visible[cur][0], 0)
                 else:
                     if k == pygame.K_ESCAPE:
                         img = None
@@ -128,9 +172,15 @@ def main() -> None:
                         nf = 1 << m["frame_bits"] if m["frame_bits"] else 1
                         step = 1 if k == pygame.K_RIGHT else -1
                         img = request(img["idx"], (img["frame"] + step) % nf) or img
+                    elif k in (pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET):
+                        pan_u += PAN_STEP if k == pygame.K_RIGHTBRACKET else -PAN_STEP
+                        img = request(img["idx"], img["frame"]) or img
+                    elif k == pygame.K_0:
+                        pan_u = pan_v = 0
+                        img = request(img["idx"], img["frame"]) or img
 
         if img is None:
-            draw_list(scr, font, mods, cur)
+            draw_list(scr, font, visible, cur, hide_parts)
         else:
             draw_image(scr, font, img, view)
         clock.tick(30)
