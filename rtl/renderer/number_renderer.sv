@@ -6,7 +6,7 @@ module number_renderer #(
               screen_color  TARGET_COLOR    = SCREEN_COLOR_FG,
               int           ANCHOR_X        = 1,
               int           ANCHOR_Y        = 1,
-              int           DIGIT_SPACING   = 8, // 6(width)+2(space), TODO: extract to separate parameter
+              int           DIGIT_SPACING   = 11, // 9(width)+2(space)
     localparam int          INPUT_VALUE_W   = $clog2(INPUT_VALUE_MAX)
 ) (
     input                            i_clk,
@@ -32,8 +32,6 @@ module number_renderer #(
     genvar i;
     generate
         for (i = 0; i < DIGIT_COUNT; i++) begin : gen
-            // Independent per-digit divide (not chained) -- flat critical path
-            // regardless of DIGIT_COUNT, at the cost of one divider per digit.
             localparam int LOCAL_POWER = 10**(DIGIT_COUNT - 1 - i);
 
             logic [3:0] local_digit;
@@ -58,7 +56,6 @@ module number_renderer #(
         end
     endgenerate
 
-    // Digits never overlap on screen, so at most one is opaque per pixel (same rule as tex_number.sv)
     always_comb begin
         o_pixel = SCREEN_COLOR_NONE;
         o_valid = |valids;
