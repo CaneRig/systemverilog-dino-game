@@ -7,7 +7,7 @@ hardcoded here.
     python3 gen_dut.py [-v|-q]
 """
 
-from __future__ import annotations
+
 
 import argparse
 import json

@@ -388,12 +388,29 @@ def build(paths: list[str], outdir: str, name: str, pad: int,
 
     if static is not None:
         reg = frames[0][static.slice()].copy()
-        for r in dynamic:  # punch the animated rects out of the static layer
-            iy, ix = max(0, r.y - static.y), max(0, r.x - static.x)
-            reg[iy:iy + r.h, ix:ix + r.w] = TRANSPARENT
-        mod = f"{name}_static"
-        open(os.path.join(subdir, f"{mod}.sv"), "w").write(emit_part(mod, [reg]))
-        parts.append((mod, static, False))
+        for r in dynamic:
+            # Punch the *intersection* of the dynamic rect with the static
+            # box out of the static layer -- not the dynamic rect's own
+            # (r.y, r.w/r.h), which over-punches whenever the dynamic rect
+            # starts above/left of the static box (its start clips to the
+            # box edge but its full height/width doesn't, eating rows/cols
+            # the dynamic part never covers). That was leaving a hole full
+            # of wrongly-punched-out pixels in e.g. tex_ptero_static.
+            iy0 = max(static.y, r.y) - static.y
+            ix0 = max(static.x, r.x) - static.x
+            iy1 = min(static.y + static.h, r.y + r.h) - static.y
+            ix1 = min(static.x + static.w, r.x + r.w) - static.x
+            if iy1 > iy0 and ix1 > ix0:
+                reg[iy0:iy1, ix0:ix1] = TRANSPARENT
+        if (reg == TRANSPARENT).all():
+            # Correct punching can leave nothing behind (the dynamic parts
+            # fully cover the static footprint) -- skip a dead, all-blank module.
+            print("  static region is fully covered by the dynamic part(s) -- skipping")
+            static = None
+        else:
+            mod = f"{name}_static"
+            open(os.path.join(subdir, f"{mod}.sv"), "w").write(emit_part(mod, [reg]))
+            parts.append((mod, static, False))
 
     for i, r in enumerate(dynamic):
         regs = [frames[f][r.slice()] for f in range(nf)]

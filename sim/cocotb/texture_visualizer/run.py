@@ -10,7 +10,7 @@ never pre-added, it's (re)discovered every time.
     python3 sim/cocotb/texture_visualizer/run.py -w
 """
 
-from __future__ import annotations
+
 
 import os
 import subprocess

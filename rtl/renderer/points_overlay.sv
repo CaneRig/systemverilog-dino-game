@@ -1,7 +1,10 @@
 import dino_pkg::*;
 
-// Overlays point A over point B 
-//
+//// =============================================================================
+// points_overlay.sv
+// Stacked image overlay. The lower-index are located lower in the stack
+// The layer `i` is skipped iff `i_trnsp[i]|~i_valid[i]`
+// =============================================================================
 
 module points_overlay#(
     parameter           LAYER_COUNT = 2

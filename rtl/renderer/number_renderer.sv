@@ -22,8 +22,16 @@ module number_renderer #(
     output logic                     o_valid
 );
 
-    if (INPUT_VALUE_MAX > 10**DIGIT_COUNT)
-        $error("INPUT_VALUE_MAX doesn't fit in DIGIT_COUNT digits");
+    localparam int DIGIT_WIDTH_PX = 9;
+
+    initial begin
+        assert (INPUT_VALUE_MAX <= 10**DIGIT_COUNT)
+            else $error("INPUT_VALUE_MAX (%0d) doesn't fit in DIGIT_COUNT (%0d) digits",
+                        INPUT_VALUE_MAX, DIGIT_COUNT);
+        assert (DIGIT_SPACING >= DIGIT_WIDTH_PX)
+            else $error("DIGIT_SPACING (%0d) is narrower than the %0dpx glyph -- adjacent digits will overlap and fuse together",
+                        DIGIT_SPACING, DIGIT_WIDTH_PX);
+    end
 
     screen_color local_color [DIGIT_COUNT];
     logic        [DIGIT_COUNT-1:0] valids;
@@ -55,6 +63,19 @@ module number_renderer #(
             );
         end
     endgenerate
+
+    // i_number's port is INPUT_VALUE_W bits wide, which is only guaranteed to
+    // *hold* values up to INPUT_VALUE_MAX-1, not to reject anything wider
+    // (e.g. INPUT_VALUE_MAX=1000 needs 10 bits, which also fits up to 1023).
+    // A caller driving something out of range would silently show a
+    // wrong/truncated number instead of an obviously broken one, so check it.
+    always_ff @(posedge i_clk) begin
+        if (i_valid) begin
+            assert (i_number < INPUT_VALUE_MAX)
+                else $error("i_number=%0d is out of range for INPUT_VALUE_MAX=%0d, displayed digits will be wrong",
+                            i_number, INPUT_VALUE_MAX);
+        end
+    end
 
     always_comb begin
         o_pixel = SCREEN_COLOR_NONE;

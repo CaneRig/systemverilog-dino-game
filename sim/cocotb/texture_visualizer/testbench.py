@@ -23,7 +23,7 @@ checks (those are headless-only, see --no-gui below), because sampling every
 pixel over the DUT link per keypress would make the window sluggish to use.
 """
 
-from __future__ import annotations
+
 
 import json
 import os

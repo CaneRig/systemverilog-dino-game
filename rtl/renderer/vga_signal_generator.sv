@@ -10,4 +10,6 @@ module vga_signal_generator
     output o_vs
 );
     
+// TODO: IMPLEMENT
+
 endmodule
