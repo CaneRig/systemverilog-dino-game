@@ -130,7 +130,7 @@ def main() -> None:
 
     cur, view, img = 0, VIEWS[0], None
     pan_u = pan_v = 0
-    hide_parts = False  # off by default: show every discovered module
+    hide_parts = True  # off by default: show every discovered module
 
     def visible_mods() -> list[tuple[int, dict]]:
         return [(i, m) for i, m in enumerate(mods) if not hide_parts or not is_part(m)]

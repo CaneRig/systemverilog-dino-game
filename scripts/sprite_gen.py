@@ -356,7 +356,7 @@ endmodule
 # ----------------------------------------------------------------------- main
 
 def build(paths: list[str], outdir: str, name: str, pad: int,
-          alpha_thr: int, lum_thr: int, rects_in: str | None) -> None:
+          alpha_thr: int, lum_thr: int, rects_in: str | None, export_data: bool) -> None:
     frames = load_frames(paths, alpha_thr, lum_thr)
     nf, h, w = frames.shape
     subdir = os.path.join(outdir, f"{name}_parts")
@@ -372,17 +372,20 @@ def build(paths: list[str], outdir: str, name: str, pad: int,
 
     static = static_box(frames, dynamic)
 
-    rects_path = os.path.join(outdir, f"{name}_rects.json")
-    json.dump([asdict(r) for r in dynamic], open(rects_path, "w"), indent=2)
-    write_preview(frames, dynamic, static, os.path.join(outdir, f"{name}_preview.png"))
+    if export_data:
+        rects_path = os.path.join(outdir, f"{name}_rects.json")
+        json.dump([asdict(r) for r in dynamic], open(rects_path, "w"), indent=2)
+        write_preview(frames, dynamic, static, os.path.join(outdir, f"{name}_preview.png"))
 
     print(f"{nf} frame(s), {w}x{h}")
     if static:
         print(f"  static  {static.x:3d},{static.y:3d}  {static.w}x{static.h}")
     for i, r in enumerate(dynamic):
         print(f"  part {i}  {r.x:3d},{r.y:3d}  {r.w}x{r.h}")
-    print(f"\npreview -> {name}_preview.png")
-    print(f"rects   -> {rects_path}   (edit it, then re-run with --rects)")
+    
+    if export_data:
+        print(f"\npreview -> {name}_preview.png")
+        print(f"rects   -> {rects_path}   (edit it, then re-run with --rects)")
 
     parts: list[tuple[str, Rect, bool]] = []
 
@@ -426,6 +429,7 @@ def build(paths: list[str], outdir: str, name: str, pad: int,
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("images", nargs="+")
+    ap.add_argument("-m", "--moduleonly", action="store_false", help="disable export of image preview and json rects")
     ap.add_argument("-o", "--outdir", default="out")
     ap.add_argument("-n", "--name", default="sprite")
     ap.add_argument("--pad", type=int, default=1,
@@ -435,7 +439,7 @@ def main() -> None:
     ap.add_argument("--rects", help="use hand-edited rects JSON instead of detecting")
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
-    build(a.images, a.outdir, a.name, a.pad, a.alpha, a.lum, a.rects)
+    build(a.images, a.outdir, a.name, a.pad, a.alpha, a.lum, a.rects, a.moduleonly)
 
 
 if __name__ == "__main__":

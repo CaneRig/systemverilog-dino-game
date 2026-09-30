@@ -93,6 +93,12 @@ entries = [
         [
             'small_x1.png', 'small_x2.png', 'large_x1.png', 'large_x2.png', 'large_x3.png'
         ]
+    ),
+    Entry(
+        '', '', 'ground',
+        [
+            'ground.png'
+        ]
     )
 ]
 
@@ -214,22 +220,12 @@ def main():
                 raise FileNotFoundError(f'File not exists: \"{i}\"')
 
         args = [
-            'python', SCRIPT_PTH, *sources, '-o', e.get_dst_path(), '-n', f'tex_{e.module}'
+            'python', SCRIPT_PTH, *sources, '-o', e.get_dst_path(), '-n', f'tex_{e.module}', '--moduleonly'
         ]
 
         print('Executing: ', *args)
         p = subprocess.run(args)
         
-    def clean_file(i):
-        if i.is_file(follow_symlinks=False):
-            print(f'Removing: {i}')
-            i.unlink()
-
-    print('Cleanup:')
-    for i in chain( SPRITE_DST_PTH.glob('*.json'), 
-                    SPRITE_DST_PTH.glob('*.png')):
-        clean_file(i)
-
 
 if __name__ == '__main__':
     main()

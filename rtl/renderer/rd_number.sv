@@ -1,6 +1,6 @@
 import dino_pkg::*;
 
-module number_renderer #(
+module rd_number #(
     parameter int           INPUT_VALUE_MAX = 1000,
               int           DIGIT_COUNT     = 3,
               screen_color  TARGET_COLOR    = SCREEN_COLOR_FG,

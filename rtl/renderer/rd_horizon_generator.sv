@@ -4,7 +4,7 @@
 import dino_pkg::*;
 import animaiton_keys::*;
 
-module horizon_generator(
+module rd_horizon_generator(
     input i_clk,
     input i_rst,
 
@@ -27,6 +27,11 @@ module horizon_generator(
     localparam logic [COORD_WIDTH-1: 0] HORIZONTAL_SHIFT = SCREEN_WIDTH * MANTISSA - NO_RENDER_X_BORDERS_COORD;
     localparam logic [COORD_WIDTH-1: 0] HORIZON_Y_FX      = COORD_WIDTH'(HORIZON_Y) << FRACTIONAL_PART_WIDTH;
     localparam int VARIATION_WIDTH = $clog2(4);
+    localparam int VARIATION_COUNT = 1 << VARIATION_WIDTH; // = 4
+
+    // Probability shift: P(flat) = 1 - 2**-FLAT_BIAS_EXTRA_BITS
+    localparam int FLAT_BIAS_EXTRA_BITS = 2;
+    localparam int VARIATION_RAW_WIDTH  = VARIATION_WIDTH + FLAT_BIAS_EXTRA_BITS;
 
     // ----------------------------------------------------------------- //
     /// Image sliding logic
@@ -56,16 +61,14 @@ module horizon_generator(
     /// Random generation 
     // ----------------------------------------------------------------- //
 
-    // Maps a (VARIATION_WIDTH+1)-bit draw onto [0, 2**VARIATION_WIDTH): the top half of the range folds onto 0 (flat ground), so flat tiles show up
-    // more often than any single bump.
-    function automatic logic[VARIATION_WIDTH-1: 0] rnd_mapping(input logic[VARIATION_WIDTH: 0] rnd_raw);
-        rnd_mapping = rnd_raw[VARIATION_WIDTH]? '0: rnd_raw[VARIATION_WIDTH-1: 0];
+    // likely flat is than any single bump.
+    function automatic logic[VARIATION_WIDTH-1: 0] rnd_mapping(input logic[VARIATION_RAW_WIDTH-1: 0] rnd_raw);
+        rnd_mapping = (rnd_raw < VARIATION_RAW_WIDTH'(VARIATION_COUNT)) ? rnd_raw[VARIATION_WIDTH-1: 0] : '0;
     endfunction
 
     TEX_ANIM_HORIZON tex_ids [TEXTURE_COUNT];
 
-    // Free-running LCG (same pattern as obsticle_generator): advances every
-    // clock so whichever value is present the instant a tile wraps is
+    // Free-running LCG
     logic [31: 0] rnd_raw;
     lcg_rand #(
         .INIT(32'hC0FF_EE01)
@@ -89,7 +92,7 @@ module horizon_generator(
             texture_x <= texture_x_next;
             for (int i = 0; i < TEXTURE_COUNT; i++) begin
                 if (wrapped[i]) begin
-                    tex_ids[i] <= TEX_ANIM_HORIZON'(rnd_mapping(rnd_raw[31 -: VARIATION_WIDTH+1]));
+                    tex_ids[i] <= TEX_ANIM_HORIZON'(rnd_mapping(rnd_raw[31 -: VARIATION_RAW_WIDTH]));
                 end
             end
         end
