@@ -66,5 +66,15 @@ package animaiton_keys;
         TEX_ANIM_STAR_2 = 2'd2
     } TEX_ANIM_STAR;
     
+    // cacti
+    typedef enum logic[2: 0] {
+        TEX_ANIM_CACTI_SMALL_X1 = 3'd0,
+        TEX_ANIM_CACTI_SMALL_X2 = 3'd1,
+        TEX_ANIM_CACTI_LARGE_X1 = 3'd2,
+        TEX_ANIM_CACTI_LARGE_X2 = 3'd3,
+        TEX_ANIM_CACTI_LARGE_X3 = 3'd4
+    } TEX_ANIM_CACTI;
+    
+    
 endpackage
     

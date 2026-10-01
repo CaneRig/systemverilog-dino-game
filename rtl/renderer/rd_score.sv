@@ -1,0 +1,158 @@
+import dino_pkg::*;
+import animaiton_keys::*;
+
+// Draws "HI <hiscore> <score>" in the top right corner.
+module rd_score #(
+    parameter screen_color TARGET_COLOR = SCREEN_COLOR_FG
+) (
+    input i_clk,
+    input i_rst,
+
+    input  wire [SCREEN_COORD_WIDTH-1:0] i_px,
+    input  wire [SCREEN_COORD_WIDTH-1:0] i_py,
+
+    input  wire [SCORE_WIDTH-1:0]        i_score,
+    input  wire [SCORE_WIDTH-1:0]        i_hiscore,
+
+    output logic        o_valid,
+    output screen_color o_color,
+    output logic        o_trnsp
+);
+    // ----------------------------------------------------------------- //
+    // Parameters
+    // ----------------------------------------------------------------- //
+    localparam int DIGIT_COUNT   = 4;
+    localparam int SCORE_MAX     = 10**DIGIT_COUNT;
+    localparam int GLYPH_STEP    = 11; // 9(width)+2(space)
+    localparam int GLYPH_H       = 11;
+    localparam int MARGIN        = 10;
+
+    // Layout, in glyph cells from the left edge: "HI" _ hiscore _ score
+    localparam int HI_CELLS      = 2;
+    localparam int HISCORE_CELL  = HI_CELLS + 1;
+    localparam int SCORE_CELL    = HISCORE_CELL + DIGIT_COUNT + 1;
+    localparam int LAST_CELL     = SCORE_CELL + DIGIT_COUNT - 1;
+
+    // texture_controller keeps the integer part of a texture origin in a
+    // signed field, so no glyph origin may be right of this.
+    localparam int MAX_ORIGIN_X  = (1 << (COORD_WIDTH - FRACTIONAL_PART_WIDTH - 1)) - 1;
+    localparam int WANTED_X      = SCREEN_WIDTH - MARGIN - (LAST_CELL + 1) * GLYPH_STEP;
+    localparam int ORIGIN_X      = (WANTED_X + LAST_CELL * GLYPH_STEP > MAX_ORIGIN_X)
+                                 ? MAX_ORIGIN_X - LAST_CELL * GLYPH_STEP : WANTED_X;
+    // Screen y grows upward (like the dino), so the top row is at the top.
+    localparam int ORIGIN_Y      = SCREEN_HEIGH - MARGIN - GLYPH_H;
+
+    localparam logic [COORD_WIDTH-1: 0] HI_Y_FX = COORD_WIDTH'(ORIGIN_Y) << FRACTIONAL_PART_WIDTH;
+
+    initial begin
+        assert (SCORE_WIDTH == $clog2(SCORE_MAX))
+            else $error("SCORE_WIDTH (%0d) doesn't match DIGIT_COUNT (%0d) digits", SCORE_WIDTH, DIGIT_COUNT);
+    end
+
+    // ----------------------------------------------------------------- //
+    // Clamp: rd_number can't show more than DIGIT_COUNT digits
+    // ----------------------------------------------------------------- //
+    logic [SCORE_WIDTH-1: 0] score_c, hiscore_c;
+    assign score_c   = (i_score   < SCORE_MAX) ? i_score   : SCORE_WIDTH'(SCORE_MAX - 1);
+    assign hiscore_c = (i_hiscore < SCORE_MAX) ? i_hiscore : SCORE_WIDTH'(SCORE_MAX - 1);
+
+    // ----------------------------------------------------------------- //
+    // "HI"
+    // ----------------------------------------------------------------- //
+    logic        hi_valid [HI_CELLS];
+    screen_color hi_color [HI_CELLS];
+    logic        hi_trnsp [HI_CELLS];
+
+    genvar g;
+    generate
+        for (g = 0; g < HI_CELLS; g++) begin : gen_hi
+            localparam logic [COORD_WIDTH-1: 0] X_FX = COORD_WIDTH'(ORIGIN_X + g * GLYPH_STEP) << FRACTIONAL_PART_WIDTH;
+            localparam TEX_ANIM_NUMBER GLYPH = (g == 0) ? TEX_ANIM_NUMBER_H : TEX_ANIM_NUMBER_I;
+
+            tex_number #(.TARGET_COLOR(TARGET_COLOR)) u_glyph (
+                .i_clk(i_clk),
+                .i_rst(i_rst),
+                .i_valid('1),
+                .i_px(i_px),
+                .i_py(i_py),
+                .i_tx(X_FX),
+                .i_ty(HI_Y_FX),
+                .i_frame(GLYPH),
+                .o_valid(hi_valid[g]),
+                .o_color(hi_color[g]),
+                .o_trnsp(hi_trnsp[g])
+            );
+        end
+    endgenerate
+
+    // ----------------------------------------------------------------- //
+    // Numbers
+    // ----------------------------------------------------------------- //
+    screen_color hs_color, sc_color;
+    logic        hs_valid, sc_valid;
+    logic        hs_trnsp, sc_trnsp;
+
+    rd_number #(
+        .INPUT_VALUE_MAX(SCORE_MAX),
+        .DIGIT_COUNT    (DIGIT_COUNT),
+        .TARGET_COLOR   (TARGET_COLOR),
+        .ANCHOR_X       (ORIGIN_X + HISCORE_CELL * GLYPH_STEP),
+        .ANCHOR_Y       (ORIGIN_Y),
+        .DIGIT_SPACING  (GLYPH_STEP)
+    ) u_hiscore (
+        .i_clk   (i_clk),
+        .i_rst   (i_rst),
+        .i_valid ('1),
+        .i_x     (i_px),
+        .i_y     (i_py),
+        .i_number(hiscore_c),
+        .o_pixel (hs_color),
+        .o_trnsp (hs_trnsp),
+        .o_valid (hs_valid)
+    );
+
+    rd_number #(
+        .INPUT_VALUE_MAX(SCORE_MAX),
+        .DIGIT_COUNT    (DIGIT_COUNT),
+        .TARGET_COLOR   (TARGET_COLOR),
+        .ANCHOR_X       (ORIGIN_X + SCORE_CELL * GLYPH_STEP),
+        .ANCHOR_Y       (ORIGIN_Y),
+        .DIGIT_SPACING  (GLYPH_STEP)
+    ) u_score (
+        .i_clk   (i_clk),
+        .i_rst   (i_rst),
+        .i_valid ('1),
+        .i_x     (i_px),
+        .i_y     (i_py),
+        .i_number(score_c),
+        .o_pixel (sc_color),
+        .o_trnsp (sc_trnsp),
+        .o_valid (sc_valid)
+    );
+
+    // ----------------------------------------------------------------- //
+    // Combine: the three groups never overlap, first opaque wins
+    // ----------------------------------------------------------------- //
+    always_comb begin
+        o_color = SCREEN_COLOR_NONE;
+        o_trnsp = 1'b1;
+
+        if (!sc_trnsp) begin
+            o_color = sc_color;
+            o_trnsp = 1'b0;
+        end else if (!hs_trnsp) begin
+            o_color = hs_color;
+            o_trnsp = 1'b0;
+        end else begin
+            for (int i = 0; i < HI_CELLS; i++) begin
+                if (!hi_trnsp[i]) begin
+                    o_color = hi_color[i];
+                    o_trnsp = 1'b0;
+                end
+            end
+        end
+    end
+
+    assign o_valid = sc_valid & hs_valid & hi_valid[0];
+
+endmodule

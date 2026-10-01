@@ -16,7 +16,7 @@ module rd_horizon_generator(
     input       [SPEED_WIDTH       -1:0] i_speed,
 
     output logic        o_valid,
-    output screen_color  o_color,
+    output screen_color o_color,
     output logic        o_trnsp
 );
     localparam screen_color TARGET_COLOR = SCREEN_COLOR_FG;
