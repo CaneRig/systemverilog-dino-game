@@ -22,35 +22,11 @@ module tex_star_p2 #(
 
     localparam int IMAGE_WIDTH  = 2;
     localparam int IMAGE_HEIGHT = 2;
-    localparam int UY_W     = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
-    localparam int LUT_ROWS = 1 << UY_W;   // padded so uy can never overrun
+    localparam int UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
+    localparam int NFRAMES      = 3;
 
-    // 1 = TARGET_COLOR. Bit IMAGE_WIDTH-1 is the leftmost texel.
-    localparam logic [3:0][LUT_ROWS-1:0][IMAGE_WIDTH-1:0] COLOR_LUT = '{
-        '{  // frame 3
-            2'b00,  // row 1
-            2'b00   // row 0
-        },
-        '{  // frame 2
-            2'b00,  // row 1
-            2'b00   // row 0
-        },
-        '{  // frame 1
-            2'b00,  // row 1
-            2'b00   // row 0
-        },
-        '{  // frame 0
-            2'b00,  // row 1
-            2'b00   // row 0
-        }
-    };
-
-    // 1 = transparent. Padding rows are fully transparent.
-    localparam logic [3:0][LUT_ROWS-1:0][IMAGE_WIDTH-1:0] TRNSP_LUT = '{
-        '{  // frame 3
-            2'b11,  // row 1
-            2'b11   // row 0
-        },
+    // 1 = transparent. Row 0 is the bottom row (y grows upward).
+    localparam logic [2:0][IMAGE_HEIGHT-1:0][IMAGE_WIDTH-1:0] TRNSP_LUT = '{
         '{  // frame 2
             2'b11,  // row 1
             2'b10   // row 0
@@ -65,13 +41,11 @@ module tex_star_p2 #(
         }
     };
 
-    logic [IMAGE_WIDTH-1:0] hline_color;
     logic [IMAGE_WIDTH-1:0] hline_trnsp;
     logic [UY_W-1:0]        uy;
 
     always_comb begin
-        hline_color = COLOR_LUT[i_frame][uy];
-        hline_trnsp = TRNSP_LUT[i_frame][uy];
+        hline_trnsp = (i_frame < NFRAMES) ? TRNSP_LUT[i_frame][uy] : '1;
     end
 
     texture_controller #(
@@ -86,7 +60,6 @@ module tex_star_p2 #(
         .i_py        (i_py),
         .i_tx        (i_tx),
         .i_ty        (i_ty),
-        .hline_color (hline_color),
         .hline_trnsp (hline_trnsp),
         .uy          (uy),
         .o_valid     (o_valid),

@@ -19,8 +19,7 @@ module rd_overlay #(
     // ----------------------------------------------------------------- //
     // Parameters
     // ----------------------------------------------------------------- //
-    // Banner sizes, from tex_game_over / tex_paused (keep in sync if the
-    // sprites are regenerated).
+    // Banner sizes, from tex_game_over / tex_paused (keep in sync if the sprites are regenerated).
     localparam int GAME_OVER_W = 191;
     localparam int GAME_OVER_H = 62;
     localparam int PAUSED_W    = 132;

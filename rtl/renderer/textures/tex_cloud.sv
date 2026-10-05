@@ -32,8 +32,8 @@ module tex_cloud #(
         .i_valid     (i_valid),
         .i_px        (i_px),
         .i_py        (i_py),
-        .i_tx        (i_tx + COORD_WIDTH'(0 << FRACTIONAL_PART_WIDTH)),
-        .i_ty        (i_ty + COORD_WIDTH'(0 << FRACTIONAL_PART_WIDTH)),
+        .i_tx        (i_tx),
+        .i_ty        (i_ty),
         .o_valid     (p_valid[0]),
         .o_color     (p_color[0]),
         .o_trnsp     (p_trnsp[0])

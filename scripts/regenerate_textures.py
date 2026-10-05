@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import dataclasses
 import subprocess
+import sys
 from itertools import chain
 import argparse
 import json
@@ -197,6 +198,9 @@ def main():
     parser.add_argument('--clean', action='store_true', help='Remove previous textures')
     parser.add_argument('-l', '--list', action='store_true', help='List registered textures')
     parser.add_argument('-m', '--module', action='store_true', help='Generate module with animation keys')
+    parser.add_argument('--no-flip', action='store_true',
+                        help='Keep the PNG row order (row 0 = top). By default images are flipped along y so '
+                             'row 0 is the bottom row: the game has (0, 0) at the bottom-left, y up')
 
     args = parser.parse_args()
 
@@ -211,6 +215,8 @@ def main():
     if args.module:
         arg_module()
 
+    flip_disabled = args.no_flip
+
     for e in entries:
         # python3 sprite_gen.py run0.png run1.png run2.png -o out -n dino  
         sources = e.get_sources()
@@ -220,12 +226,14 @@ def main():
                 raise FileNotFoundError(f'File not exists: \"{i}\"')
 
         args = [
-            'python', SCRIPT_PTH, *sources, '-o', e.get_dst_path(), '-n', f'tex_{e.module}', '--moduleonly'
+            sys.executable, SCRIPT_PTH, *sources, '-o', e.get_dst_path(), '-n', f'tex_{e.module}', '--moduleonly'
         ]
+        if not flip_disabled:
+            args.append('--flip-y')
 
         print('Executing: ', *args)
-        p = subprocess.run(args)
-        
+        subprocess.run(args, check=True)
+
 
 if __name__ == '__main__':
     main()

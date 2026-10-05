@@ -3,10 +3,13 @@
 testbench, talking over stdin/stdout with one JSON object per line (see
 testbench.py's GuiLink):
 
-  in  : {"type":"modules","mods":[{name,vars,step,has_tick,has_night}]}
-        {"type":"frame","mod":i,"x0":x,"y0":y,"step":s,"pixels":[[code]],
-         "debug":[[label,value]],"night":level|null}
-  out : {"cmd":"render","mod":i,"vars":{key:value},"ticks":n,"step":s,"reset":b}
+  in  : {"type":"modules","mods":[{name,vars,has_tick,has_night,crop}],
+         "frame_clocks":n,"screen":[w,h]}
+        a frame streams in as  {"type":"begin","x0","y0","w","h"}
+        {"type":"rows","r0":first row from the top,"pixels":[[code]]} ... and
+        {"type":"end","debug":[[label,value]],"night":level|null}
+  out : {"cmd":"render","mod":i,"vars":{key:value},"crop":[x,y,w,h],
+         "period":clocks,"paused":b,"reset":b}
         {"cmd":"quit"}
 
 The screen origin (0, 0) is at the bottom-left and y grows upward, like the
@@ -20,8 +23,8 @@ Toggles:
     up/down      pick a variable in the list under the picture
     left/right   change it (shift = x10, ctrl = x100); enums cycle
     enter, F5    render again
-    t            advance "ticks per step" game ticks, then render
-    space        auto-run: keep advancing that many ticks per picture
+    space, p     pause / resume: while paused i_tick stays low and the picture is
+                 only redrawn when you change something
     r            reset the whole design (all renderers), then render
     v            cycle view: combined / color / transparency
     n            night preview for renderers without a night level of their
@@ -31,8 +34,14 @@ Toggles:
                  upside down; flipping shows them as drawn)
     q, escape    quit
 
-"render step" is the sampling decimation (1 = every pixel, slow but exact);
-"ticks per step" is how many game ticks t / auto-run advance per picture.
+The crop rectangle (crop x / y / w / h, editable, defaults per renderer set in
+rdlib.DEFAULT_CROP) is scanned inside the simulator, one pixel per clock, and
+streamed to this window in bands from the top, so the picture appears while it
+is being scanned. A renderer with a tick input is scanned continuously, and
+every renderer's i_tick goes high for one clock every "clocks per tick" clocks,
+starting with the first pixel (a frame-start pulse; the default is one per
+frame), so the picture animates by itself. Renderers without a tick are
+redrawn only when something changes.
 """
 
 import json
@@ -97,14 +106,16 @@ def palette(view: str, night: int) -> dict:
     return {c: lerp(DAY[c], NIGHT[c], t) for c in CODE_NAMES}
 
 
-def build_surface(frame: dict, view: str, night: int) -> pygame.Surface:
-    px = frame["pixels"]
-    ny, nx = len(px), len(px[0])
-    pal = palette(view, night)
-    surf = pygame.Surface((nx, ny))
-    for y, row in enumerate(px):
+def paint_rows(surf: pygame.Surface, pixels: list, r0: int, pal: dict) -> None:
+    for i, row in enumerate(pixels):
+        y = r0 + i
         for x, c in enumerate(row):
             surf.set_at((x, y), pal.get(c, (255, 0, 255)))
+
+
+def build_surface(frame: dict, view: str, night: int) -> pygame.Surface:
+    surf = pygame.Surface((frame["w"], frame["h"]))
+    paint_rows(surf, frame["pixels"], 0, palette(view, night))
     return surf
 
 
@@ -129,6 +140,8 @@ def main() -> None:
     if not first or first.get("type") != "modules":
         return
     mods = first["mods"]
+    frame_clocks = first.get("frame_clocks", 3000)
+    scr_w, scr_h = first.get("screen", [632, 256])
 
     pygame.init()
     scr = pygame.display.set_mode((W, H))
@@ -137,39 +150,33 @@ def main() -> None:
     big = pygame.font.SysFont("consolas,dejavusansmono,monospace", 16, bold=True)
     clock = pygame.time.Clock()
 
-    # per renderer: variable values, plus the two common variables
+    # per renderer: its own variables, plus the common ones (crop, tick period)
     values = [{v["key"]: v["value"] for v in m["vars"]} for m in mods]
-    common = [{"step": m["step"], "ticks": 1} for m in mods]
-    common_vars = [
-        {"key": "step", "label": "render step", "kind": "int", "min": 1, "max": 16, "step": 1, "unit": "(1 = full detail)"},
-        {"key": "ticks", "label": "ticks per step", "kind": "int", "min": 1, "max": 5000, "step": 1, "unit": "ticks"},
+    common = [{"period": frame_clocks, "cx": m["crop"][0], "cy": m["crop"][1],
+               "cw": m["crop"][2], "ch": m["crop"][3]} for m in mods]
+    crop_vars = [
+        {"key": "cx", "label": "crop x", "kind": "int", "min": 0, "max": scr_w - 1, "step": 1, "unit": "px"},
+        {"key": "cy", "label": "crop y", "kind": "int", "min": 0, "max": scr_h - 1, "step": 1, "unit": "px"},
+        {"key": "cw", "label": "crop w", "kind": "int", "min": 1, "max": scr_w, "step": 1, "unit": "px"},
+        {"key": "ch", "label": "crop h", "kind": "int", "min": 1, "max": scr_h, "step": 1, "unit": "px"},
     ]
+    period_var = {"key": "period", "label": "clocks per tick", "kind": "int", "min": 1, "max": 10_000_000,
+                  "step": 10, "unit": "clocks (i_tick = 1 clock)"}
 
     cur_mod, cursor, scroll = 0, 0, 0
-    view, night_i, auto, flip = VIEWS[0], 0, False, False
+    view, night_i, flip, paused = VIEWS[0], 0, False, False
     frame, surf, surf_key = None, None, None
     status = "starting..."
 
     def var_list(i):
-        return mods[i]["vars"] + common_vars
+        # the tick period only means something to a renderer with an i_tick
+        return mods[i]["vars"] + crop_vars + ([period_var] if mods[i]["has_tick"] else [])
 
     def current(i, v):
         return values[i][v["key"]] if v["key"] in values[i] else common[i][v["key"]]
 
     def set_value(i, v, value):
         (values[i] if v["key"] in values[i] else common[i])[v["key"]] = value
-
-    def do_render(ticks: int = 0, reset: bool = False) -> None:
-        nonlocal frame, surf_key, status
-        m = mods[cur_mod]
-        send({"cmd": "render", "mod": cur_mod, "vars": values[cur_mod], "ticks": ticks,
-              "step": common[cur_mod]["step"], "reset": reset})
-        msg = recv()
-        if msg and msg.get("type") == "frame":
-            frame, surf_key = msg, None
-            status = f"{m['name']}: rendered" + (f" after {ticks} tick(s)" if ticks else "")
-        else:
-            status = "no frame from the testbench"
 
     def night_level() -> int:
         if frame and frame.get("night") is not None:
@@ -179,65 +186,9 @@ def main() -> None:
     def text(s, x, y, color=TEXT, f=None):
         scr.blit((f or font).render(s, True, color), (x, y))
 
-    do_render()
-    running = True
-    while running:
-        pending_render, pending_ticks, pending_reset = False, 0, False
+    def draw() -> None:
+        nonlocal cursor, scroll, surf, surf_key
         vl = var_list(cur_mod)
-        cursor = min(cursor, len(vl) - 1)
-
-        for ev in pygame.event.get():
-            if ev.type == pygame.QUIT:
-                running = False
-            elif ev.type == pygame.KEYDOWN:
-                k, mods_k = ev.key, pygame.key.get_mods()
-                mult = 100 if mods_k & pygame.KMOD_CTRL else 10 if mods_k & pygame.KMOD_SHIFT else 1
-                if k in (pygame.K_q, pygame.K_ESCAPE):
-                    running = False
-                elif pygame.K_1 <= k <= pygame.K_9 and k - pygame.K_1 < len(mods):
-                    cur_mod, cursor, scroll, frame = k - pygame.K_1, 0, 0, None
-                    pending_render = True
-                elif k in (pygame.K_TAB, pygame.K_PAGEDOWN, pygame.K_PAGEUP):
-                    back = k == pygame.K_PAGEUP or (k == pygame.K_TAB and mods_k & pygame.KMOD_SHIFT)
-                    cur_mod = (cur_mod + (-1 if back else 1)) % len(mods)
-                    cursor, scroll, frame = 0, 0, None
-                    pending_render = True
-                elif k == pygame.K_DOWN:
-                    cursor = (cursor + 1) % len(vl)
-                elif k == pygame.K_UP:
-                    cursor = (cursor - 1) % len(vl)
-                elif k in (pygame.K_LEFT, pygame.K_RIGHT):
-                    v = vl[cursor]
-                    new = change(v, current(cur_mod, v), 1 if k == pygame.K_RIGHT else -1, mult)
-                    if new != current(cur_mod, v):
-                        set_value(cur_mod, v, new)
-                        pending_render = True
-                elif k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_F5):
-                    pending_render = True
-                elif k == pygame.K_t:
-                    pending_ticks = common[cur_mod]["ticks"]
-                elif k == pygame.K_SPACE:
-                    auto = not auto
-                elif k == pygame.K_r:
-                    pending_reset = True
-                elif k == pygame.K_v:
-                    view = VIEWS[(VIEWS.index(view) + 1) % len(VIEWS)]
-                    surf_key = None
-                elif k == pygame.K_n:
-                    night_i = (night_i + 1) % len(NIGHT_PREVIEW)
-                    surf_key = None
-                elif k == pygame.K_f:
-                    flip = not flip
-
-        if auto and mods[cur_mod]["has_tick"] and not (pending_render or pending_ticks or pending_reset):
-            pending_ticks = common[cur_mod]["ticks"]
-        if running and (pending_render or pending_ticks or pending_reset):
-            if not mods[cur_mod]["has_tick"]:
-                pending_ticks = 0
-            do_render(pending_ticks, pending_reset)
-
-        # ---- draw -------------------------------------------------------- #
-        vl = var_list(cur_mod)  # the renderer may just have changed
         cursor = min(cursor, len(vl) - 1)
         scr.fill(BG)
         x = 10
@@ -255,10 +206,7 @@ def main() -> None:
             if surf is None or surf_key != key:
                 surf, surf_key = build_surface(frame, view, key[1]), key
             nx, ny = surf.get_size()
-            step = frame["step"]
-            world_w, world_h = nx * step, ny * step
-            sc = max(1, min(IMG_W // world_w, IMG_H // world_h))
-            cell = step * sc
+            cell = max(1, min(IMG_W // nx, IMG_H // ny))       # a small crop is scaled up
             img = pygame.transform.scale(surf, (nx * cell, ny * cell))
             if flip:
                 img = pygame.transform.flip(img, False, True)
@@ -271,12 +219,10 @@ def main() -> None:
                 c, r = (mx - ox) // cell, (my - oy) // cell
                 if flip:
                     r = ny - 1 - r
-                hover = (frame["x0"] + c * step, frame["y0"] + (ny - 1 - r) * step,
-                         frame["pixels"][r][c])
+                hover = (frame["x0"] + c, frame["y0"] + (ny - 1 - r), frame["pixels"][r][c])
 
         # ---- variables -------------------------------------------------- #
-        m = mods[cur_mod]
-        text("variables  (up/down select, left/right change, shift x10, ctrl x100)",
+        text("variables  (up/down select, left/right change, shift x10, ctrl x100, alt x1000)",
              IMG_X, VARS_Y - 20, ACCENT, big)
         rows_visible = (H - VARS_Y - 8) // LINE
         if cursor < scroll:
@@ -317,13 +263,103 @@ def main() -> None:
         else:
             text("hover the picture for a pixel", PANEL_X, y, DIM)
         y += LINE
-        text(("AUTO  " if auto else "") + status, PANEL_X, y, DIM)
+        text(("PAUSED  " if paused else "") + status, PANEL_X, y, ACCENT if paused else DIM)
         y += LINE
-        text("t tick  space auto  r reset  v view", PANEL_X, y, DIM)
+        text("space pause  r reset  v view", PANEL_X, y, DIM)
         y += LINE
         text("n night  f flip y  q quit", PANEL_X, y, DIM)
-
         pygame.display.flip()
+
+    def do_render(reset: bool = False) -> None:
+        """Send a render request and paint the bands as they stream in."""
+        nonlocal frame, surf, surf_key, status
+        c = common[cur_mod]
+        send({"cmd": "render", "mod": cur_mod, "vars": values[cur_mod],
+              "crop": [c["cx"], c["cy"], c["cw"], c["ch"]],
+              "period": c["period"], "paused": paused, "reset": reset})
+        name = mods[cur_mod]["name"]
+        while True:
+            msg = recv()
+            if msg is None:                       # the testbench is gone
+                sys.exit(0)
+            kind = msg.get("type")
+            if kind == "begin":
+                w, h = msg["w"], msg["h"]
+                if frame is None or (frame["w"], frame["h"]) != (w, h):
+                    frame = {"w": w, "h": h, "pixels": [[0] * w for _ in range(h)],
+                             "debug": [], "night": None}
+                    surf = pygame.Surface((w, h))
+                    surf.fill(palette(view, night_level())[0])
+                    surf_key = (view, night_level())
+                frame["x0"], frame["y0"] = msg["x0"], msg["y0"]
+                status = f"{name}: streaming"
+            elif kind == "rows" and frame is not None:
+                for i, row in enumerate(msg["pixels"]):
+                    frame["pixels"][msg["r0"] + i] = row
+                paint_rows(surf, msg["pixels"], msg["r0"], palette(view, night_level()))
+                draw()
+                pygame.event.pump()               # stay responsive while streaming
+            elif kind == "end" and frame is not None:
+                frame["debug"], frame["night"] = msg["debug"], msg["night"]
+                surf_key = None                   # rebuild once with the final night level
+                status = f"{name}: rendered"
+                return
+
+    do_render()
+    running = True
+    while running:
+        pending_render, pending_reset = False, False
+        vl = var_list(cur_mod)
+        cursor = min(cursor, len(vl) - 1)
+
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                running = False
+            elif ev.type == pygame.KEYDOWN:
+                k, mods_k = ev.key, pygame.key.get_mods()
+                mult = 1000 if mods_k & pygame.KMOD_ALT else 100 if mods_k & pygame.KMOD_CTRL else 10 if mods_k & pygame.KMOD_SHIFT else 1
+                if k in (pygame.K_q, pygame.K_ESCAPE):
+                    running = False
+                elif pygame.K_1 <= k <= pygame.K_9 and k - pygame.K_1 < len(mods):
+                    cur_mod, cursor, scroll, frame, surf = k - pygame.K_1, 0, 0, None, None
+                    pending_render = True
+                elif k in (pygame.K_TAB, pygame.K_PAGEDOWN, pygame.K_PAGEUP):
+                    back = k == pygame.K_PAGEUP or (k == pygame.K_TAB and mods_k & pygame.KMOD_SHIFT)
+                    cur_mod = (cur_mod + (-1 if back else 1)) % len(mods)
+                    cursor, scroll, frame, surf = 0, 0, None, None
+                    pending_render = True
+                elif k == pygame.K_DOWN:
+                    cursor = (cursor + 1) % len(vl)
+                elif k == pygame.K_UP:
+                    cursor = (cursor - 1) % len(vl)
+                elif k in (pygame.K_LEFT, pygame.K_RIGHT):
+                    v = vl[cursor]
+                    new = change(v, current(cur_mod, v), 1 if k == pygame.K_RIGHT else -1, mult)
+                    if new != current(cur_mod, v):
+                        set_value(cur_mod, v, new)
+                        pending_render = True
+                elif k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_F5):
+                    pending_render = True
+                elif k == pygame.K_r:
+                    pending_reset = True
+                elif k == pygame.K_v:
+                    view = VIEWS[(VIEWS.index(view) + 1) % len(VIEWS)]
+                    surf_key = None
+                elif k == pygame.K_n:
+                    night_i = (night_i + 1) % len(NIGHT_PREVIEW)
+                    surf_key = None
+                elif k in (pygame.K_SPACE, pygame.K_p):
+                    paused = not paused
+                    pending_render = True
+                elif k == pygame.K_f:
+                    flip = not flip
+
+        # a renderer with a tick input runs live; the others redraw on demand
+        live = mods[cur_mod]["has_tick"] and not paused
+        if running and (live or pending_render or pending_reset):
+            do_render(pending_reset)
+
+        draw()
         clock.tick(30)
 
     send({"cmd": "quit"})

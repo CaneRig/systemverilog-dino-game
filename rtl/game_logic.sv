@@ -12,7 +12,9 @@ module game_logic
 
     output[RENDER_WIDTH-1: 0] o_dino_render,
     output[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] o_obsticles,
-    output game_state_t o_game_state
+    output game_state_t o_game_state,
+    output o_tick,
+    output[SPEED_WIDTH-1: 0] o_speed
 );
     logic           should_play;
     logic           session_rst;
@@ -112,4 +114,8 @@ module game_logic
     // Assign
     assign session_rst = i_rst | rst_signal;
     assign should_play = ~paused;
+
+    // For the renderer: the game tick (animation / scroll step) and the ground speed
+    assign o_tick  = game_tick;
+    assign o_speed = dino_speed;
 endmodule

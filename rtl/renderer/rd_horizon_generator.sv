@@ -23,15 +23,64 @@ module rd_horizon_generator(
 
     localparam int HORIZON_Y      = 30;
     localparam int HORIZON_WIDTH  = 64;
+
+    localparam int GROUND_H = 5;
+    localparam int GROUND_W = 1024;
+    localparam int GROUND_Y = HORIZON_Y - GROUND_H - 3;
+    localparam int GROUND_WRAP = GROUND_W << FRACTIONAL_PART_WIDTH;
+
     localparam int TEXTURE_COUNT  = (SCREEN_WIDTH - NO_RENDER_X_BORDERS) / HORIZON_WIDTH + 1;
-    localparam logic [COORD_WIDTH-1: 0] HORIZONTAL_SHIFT = SCREEN_WIDTH * MANTISSA - NO_RENDER_X_BORDERS_COORD;
-    localparam logic [COORD_WIDTH-1: 0] HORIZON_Y_FX      = COORD_WIDTH'(HORIZON_Y) << FRACTIONAL_PART_WIDTH;
+    localparam logic[COORD_WIDTH-1: 0] SAFE_BORDER_COORD = NO_RENDER_X_BORDERS_COORD / 4;
+    localparam logic[COORD_WIDTH-1: 0] HORIZONTAL_SHIFT = SCREEN_WIDTH * MANTISSA - SAFE_BORDER_COORD;
+    localparam logic[COORD_WIDTH-1: 0] HORIZON_Y_FX      = COORD_WIDTH'(HORIZON_Y) << FRACTIONAL_PART_WIDTH;
     localparam int VARIATION_WIDTH = $clog2(4);
     localparam int VARIATION_COUNT = 1 << VARIATION_WIDTH; // = 4
 
     // Probability shift: P(flat) = 1 - 2**-FLAT_BIAS_EXTRA_BITS
     localparam int FLAT_BIAS_EXTRA_BITS = 2;
     localparam int VARIATION_RAW_WIDTH  = VARIATION_WIDTH + FLAT_BIAS_EXTRA_BITS;
+
+    // ----------------------------------------------------------------- //
+    // Ground
+    // ----------------------------------------------------------------- //
+    logic[SCREEN_COORD_WIDTH-1: 0] ground_shift;
+    logic[SCREEN_COORD_WIDTH-1: 0] ground_shift_next;
+    logic[SCREEN_COORD_WIDTH-1: 0] g_px;
+
+    always_comb begin
+        ground_shift_next = ground_shift + SCREEN_COORD_WIDTH'(i_speed);
+        g_px = (i_px - ground_shift) % GROUND_WRAP;
+    end
+
+    always_ff @(posedge i_clk) begin
+        if(i_rst) begin
+            ground_shift <= '0;
+        end else if (i_tick) begin
+            ground_shift <= ground_shift_next;     
+        end
+    end
+
+    logic           g_valid;
+    screen_color    g_color;
+    logic           g_trnsp;
+
+    tex_ground#(
+        .TARGET_COLOR(TARGET_COLOR)
+    ) u_ground (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+        .i_valid('1),
+
+        .i_px(g_px),
+        .i_py(i_py),
+
+        .i_tx('0),
+        .i_ty(GROUND_Y),
+
+        .o_valid(g_valid),
+        .o_color(g_color),
+        .o_trnsp(g_trnsp)
+    );
 
     // ----------------------------------------------------------------- //
     /// Image sliding logic
@@ -49,7 +98,7 @@ module rd_horizon_generator(
     always_comb begin
         for (int i = 0; i < TEXTURE_COUNT; i++) begin
             texture_x_next[i] = texture_x[i];
-            wrapped[i]        = texture_x[i] < NO_RENDER_X_BORDERS_COORD;
+            wrapped[i]        = texture_x[i] < SAFE_BORDER_COORD;
             if (wrapped[i]) begin
                 texture_x_next[i] = texture_x_next[i] + HORIZONTAL_SHIFT;
             end
@@ -139,6 +188,11 @@ module rd_horizon_generator(
                 o_color = m_color[i];
                 o_trnsp = 1'b0;
             end
+        end
+
+        if(!g_trnsp) begin
+            o_color = g_color;
+            o_trnsp = '1;
         end
     end
 

@@ -46,7 +46,8 @@ PAN_STEP = 200
 
 BG = (24, 24, 28)
 # code 0 = transparent, 1 = SCREEN_COLOR_SKY, 2 = SCREEN_COLOR_FG (dino_pkg)
-COLOR_OF = {TRANSPARENT: (24, 24, 28), 1: (135, 206, 235), 2: (240, 120, 60)}
+COLOR_OF = {TRANSPARENT: (24, 24, 28), 1: (150, 150, 160), 2: (135, 206, 235),
+            3: (240, 120, 60), 4: (255, 230, 90)}
 
 
 def send(obj: dict) -> None:
@@ -105,6 +106,13 @@ def draw_image(scr, font, img: dict, view: str) -> None:
         pygame.draw.rect(scr, (90, 160, 255),
                          (ox + m * scale, oy + m * scale,
                           (w - 2 * m) * scale, (h - 2 * m) * scale), 1)
+
+        # (0, 0) is the bottom-left corner, y grows upward
+        bx, by = ox + m * scale, oy + (h - m) * scale
+        pygame.draw.line(scr, (90, 160, 255), (bx, by), (bx, by - 3 * scale), 2)
+        pygame.draw.line(scr, (90, 160, 255), (bx, by), (bx + 3 * scale, by), 2)
+        scr.blit(font.render("(0,0)", True, (90, 160, 255)), (bx + 4, by + 4))
+        scr.blit(font.render("y up", True, (90, 160, 255)), (bx - 44, by - 3 * scale - 18))
 
     scr.blit(font.render(
         f"{img['name']}   frame {img['frame']}   view: {view}   "

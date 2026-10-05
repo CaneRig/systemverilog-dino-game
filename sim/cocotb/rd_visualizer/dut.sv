@@ -9,6 +9,10 @@ import dino_pkg::*;
 //   so stepping one never disturbs the others.
 // * <mod>_out is {valid, trnsp, color[1:0]} of that renderer at (px, py).
 // * <mod>_dbg_* expose internal state for the debug panel / white-box checks.
+// * scan_* is a viewer-only helper (frame_scanner below): it walks the whole
+//   screen one pixel per clock, pulses every renderer's tick, and stores the
+//   picture of the selected renderer in a frame buffer that the testbench reads
+//   back one row at a time (scan_row -> scan_rd). Idle (scan_start never pulsed) it does nothing.
 // * ref_* are bare tex_* instances sharing (px, py): the golden images the
 //   testbench compares the renderers against. They have no behaviour of their
 //   own beyond what the texture RTL does.
@@ -22,6 +26,19 @@ module dut #(
 
     input  logic [SCREEN_COORD_WIDTH-1:0]   px,
     input  logic [SCREEN_COORD_WIDTH-1:0]   py,
+
+    // ---- frame scanner (viewer only)
+    input  logic                            scan_start,    // one clock: scan the rectangle below
+    input  logic [SCREEN_COORD_WIDTH-1:0]   scan_x0,       // rectangle, inclusive, (0,0) bottom-left
+    input  logic [SCREEN_COORD_WIDTH-1:0]   scan_x1,
+    input  logic [SCREEN_COORD_WIDTH-1:0]   scan_y0,
+    input  logic [SCREEN_COORD_WIDTH-1:0]   scan_y1,
+    input  logic                            scan_cont,     // keep the tick phase (continue a frame)
+    input  logic [2:0]                      scan_sel,      // 0 dino 1 obs 2 horizon 3 sky 4 score 5 overlay
+    input  logic [31:0]                     scan_period,   // clocks per tick pulse, 0 = no ticks
+    output logic                            scan_busy,
+    input  logic [8:0]                      scan_row,      // row to read back, 0 = top (largest y)
+    output logic [SCREEN_WIDTH*3-1:0]       scan_rd,       // {trnsp,color} per pixel, x = 0 first (MSB)
 
     // ---- rd_dino
     input  logic                            dino_tick,
@@ -89,6 +106,82 @@ module dut #(
 );
 
     // ------------------------------------------------------------------ //
+    // Frame scanner
+    // ------------------------------------------------------------------ //
+    logic [SCREEN_COORD_WIDTH-1:0] scan_x, scan_y;
+    logic                          scan_tick;
+    logic [2:0]                    scan_pix;
+
+    // While a scan runs, only the renderer being scanned is clocked (the others
+    // and the reference textures are gated off: the simulator would otherwise
+    // evaluate every texture register on every clock). Outside a scan every
+    // clock runs, so the per-pixel tests see the plain design. The enables go
+    // through a latch that is transparent while clk is low, so the gated clocks
+    // never glitch.
+    logic [5:0] clk_en, clk_en_l;
+    logic [5:0] clk_r;
+    logic       clk_ref_en_l, clk_ref;
+
+    always_comb begin
+        for (int k = 0; k < 6; k++)
+            clk_en[k] = !scan_busy || scan_sel == 3'(k);
+    end
+    always_latch begin
+        if (!clk) begin
+            clk_en_l     = clk_en;
+            clk_ref_en_l = !scan_busy;
+        end
+    end
+    assign clk_r   = {6{clk}} & clk_en_l;
+    assign clk_ref = clk & clk_ref_en_l;
+
+    // Only the renderer being scanned sees the moving scan position; the others
+    // and the reference textures stay on (px, py), so they sit idle during a scan
+    // (the simulator would otherwise re-evaluate every texture on every clock).
+    logic [SCREEN_COORD_WIDTH-1:0] pxs [6];
+    logic [SCREEN_COORD_WIDTH-1:0] pys [6];
+    always_comb begin
+        for (int k = 0; k < 6; k++) begin
+            pxs[k] = (scan_busy && scan_sel == 3'(k)) ? scan_x : px;
+            pys[k] = (scan_busy && scan_sel == 3'(k)) ? scan_y : py;
+        end
+    end
+
+    always_comb begin
+        case (scan_sel)
+            3'd0:    scan_pix = dino_out[2:0];
+            3'd1:    scan_pix = obs_out[2:0];
+            3'd2:    scan_pix = hor_out[2:0];
+            3'd3:    scan_pix = sky_out[2:0];
+            3'd4:    scan_pix = score_out[2:0];
+            default: scan_pix = ovl_out[2:0];
+        endcase
+    end
+
+    frame_scanner #(
+        .W (SCREEN_WIDTH),
+        .H (SCREEN_HEIGH),
+        .XW(SCREEN_COORD_WIDTH)
+    ) u_scan (
+        .clk    (clk),
+        .rst    (rst),
+        .start  (scan_start),
+        .cont   (scan_cont),
+        .rx0    (scan_x0),
+        .rx1    (scan_x1),
+        .ry0    (scan_y0),
+        .ry1    (scan_y1),
+        .period (scan_period),
+        .pix_in (scan_pix),
+        .x      (scan_x),
+        .y      (scan_y),
+        .busy   (scan_busy),
+        .tick   (scan_tick),
+        .rd_row (scan_row),
+        .rd_data(scan_rd)
+    );
+
+    // ------------------------------------------------------------------ //
     // rd_dino
     // ------------------------------------------------------------------ //
     renderer_t   dino_render;
@@ -98,11 +191,11 @@ module dut #(
     assign dino_render = '{texture: dino_tex, x: dino_x, y: dino_y};
 
     rd_dino u_dino (
-        .i_clk         (clk),
+        .i_clk         (clk_r[0]),
         .i_rst         (rst),
-        .i_tick        (dino_tick),
-        .i_px          (px),
-        .i_py          (py),
+        .i_tick        (dino_tick | scan_tick),
+        .i_px          (pxs[0]),
+        .i_py          (pys[0]),
         .i_dino_render (dino_render),
         .i_game_state  (game_state_t'(dino_state)),
         .o_valid       (dino_valid),
@@ -131,11 +224,11 @@ module dut #(
     endgenerate
 
     rd_obstacles u_obs (
-        .i_clk              (clk),
+        .i_clk              (clk_r[1]),
         .i_rst              (rst),
-        .i_tick             (obs_tick),
-        .i_px               (px),
-        .i_py               (py),
+        .i_tick             (obs_tick | scan_tick),
+        .i_px               (pxs[1]),
+        .i_py               (pys[1]),
         .i_obstacles_render (obs_render),
         .o_valid            (obs_valid),
         .o_color            (obs_color),
@@ -155,11 +248,11 @@ module dut #(
     screen_color hor_color;
 
     rd_horizon_generator u_hor (
-        .i_clk   (clk),
+        .i_clk   (clk_r[2]),
         .i_rst   (rst),
-        .i_tick  (hor_tick),
-        .i_px    (px),
-        .i_py    (py),
+        .i_tick  (hor_tick | scan_tick),
+        .i_px    (pxs[2]),
+        .i_py    (pys[2]),
         .i_speed (hor_speed),
         .o_valid (hor_valid),
         .o_color (hor_color),
@@ -193,11 +286,11 @@ module dut #(
         .CLOUD_COUNT (SKY_CLOUDS),
         .STAR_COUNT  (SKY_STARS)
     ) u_sky (
-        .i_clk         (clk),
+        .i_clk         (clk_r[3]),
         .i_rst         (rst),
-        .i_tick        (sky_tick),
-        .i_px          (px),
-        .i_py          (py),
+        .i_tick        (sky_tick | scan_tick),
+        .i_px          (pxs[3]),
+        .i_py          (pys[3]),
         .i_speed       (sky_speed),
         .o_night_level (sky_level),
         .o_daytime     (sky_theme),
@@ -235,10 +328,10 @@ module dut #(
     screen_color score_color;
 
     rd_score u_score (
-        .i_clk     (clk),
+        .i_clk     (clk_r[4]),
         .i_rst     (rst),
-        .i_px      (px),
-        .i_py      (py),
+        .i_px      (pxs[4]),
+        .i_py      (pys[4]),
         .i_score   (score_val),
         .i_hiscore (hiscore_val),
         .o_valid   (score_valid),
@@ -255,10 +348,10 @@ module dut #(
     screen_color ovl_color;
 
     rd_overlay u_ovl (
-        .i_clk        (clk),
+        .i_clk        (clk_r[5]),
         .i_rst        (rst),
-        .i_px         (px),
-        .i_py         (py),
+        .i_px         (pxs[5]),
+        .i_py         (pys[5]),
         .i_game_state (game_state_t'(ovl_state)),
         .o_valid      (ovl_valid),
         .o_color      (ovl_color),
@@ -275,52 +368,52 @@ module dut #(
     logic        rt [10];
 
     tex_dino      #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_dino (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty), .i_frame(ref_frame[2:0]),
         .o_valid(rv[0]), .o_color(rc[0]), .o_trnsp(rt[0]));
 
     tex_cacti     #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_cacti (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty), .i_frame(ref_frame[2:0]),
         .o_valid(rv[1]), .o_color(rc[1]), .o_trnsp(rt[1]));
 
     tex_ptero     #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_ptero (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty), .i_frame(ref_frame[0:0]),
         .o_valid(rv[2]), .o_color(rc[2]), .o_trnsp(rt[2]));
 
     tex_horizon   #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_horizon (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty), .i_frame(ref_frame[1:0]),
         .o_valid(rv[3]), .o_color(rc[3]), .o_trnsp(rt[3]));
 
     tex_moon      #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_moon (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty), .i_frame(ref_frame[2:0]),
         .o_valid(rv[4]), .o_color(rc[4]), .o_trnsp(rt[4]));
 
     tex_cloud     #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_cloud (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty),
         .o_valid(rv[5]), .o_color(rc[5]), .o_trnsp(rt[5]));
 
     tex_star      #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_star (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty), .i_frame(ref_frame[1:0]),
         .o_valid(rv[6]), .o_color(rc[6]), .o_trnsp(rt[6]));
 
     tex_number    #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_number (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty), .i_frame(ref_frame[3:0]),
         .o_valid(rv[7]), .o_color(rc[7]), .o_trnsp(rt[7]));
 
     tex_game_over #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_game_over (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty),
         .o_valid(rv[8]), .o_color(rc[8]), .o_trnsp(rt[8]));
 
     tex_paused    #(.TARGET_COLOR(SCREEN_COLOR_FG)) u_ref_paused (
-        .i_clk(clk), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
+        .i_clk(clk_ref), .i_rst(rst), .i_valid(1'b1), .i_px(px), .i_py(py),
         .i_tx(ref_tx), .i_ty(ref_ty),
         .o_valid(rv[9]), .o_color(rc[9]), .o_trnsp(rt[9]));
 
@@ -335,4 +428,87 @@ module dut #(
     assign ref_game_over = {rv[8], rt[8], rc[8]};
     assign ref_paused    = {rv[9], rt[9], rc[9]};
 
+endmodule
+
+
+// Walks a W x H screen, one pixel per clock, top row (y = H-1) first, and
+// records the {trnsp, color} the renderer under test returns for each pixel.
+// The renderers have one register stage, so a pixel's result is on pix_in one
+// clock after the pixel was driven. `tick` is high for one clock every
+// `period` clocks, starting with the first pixel of the frame (frame start).
+// The frame is kept as one word per row so a write touches a single row; the
+// testbench reads it back a row at a time through rd_row / rd_data.
+module frame_scanner #(
+    parameter int W  = 632,
+    parameter int H  = 256,
+    parameter int XW = 11
+) (
+    input  logic                clk,
+    input  logic                rst,
+    input  logic                start,
+    input  logic                cont,       // start without restarting the tick phase
+    input  logic [XW-1:0]       rx0,        // rectangle to scan, inclusive
+    input  logic [XW-1:0]       rx1,
+    input  logic [XW-1:0]       ry0,
+    input  logic [XW-1:0]       ry1,
+    input  logic [31:0]         period,
+    input  logic [2:0]          pix_in,
+    input  logic [8:0]          rd_row,
+    output logic [XW-1:0]       x,
+    output logic [XW-1:0]       y,
+    output logic                busy,
+    output logic                tick,
+    output logic [W*3-1:0]      rd_data
+);
+    logic [W*3-1:0] rows [H];
+
+    logic [31:0]   tcnt;        // clocks since the last tick pulse
+    logic [XW-1:0] sx0, sx1, sy0; // the rectangle being scanned
+    logic          last;        // the pixel being driven is the last one
+    logic          cap;         // pix_in holds the result of pixel (cap_x, cap_row)
+    logic [XW-1:0] cap_x;
+    logic [8:0]    cap_row;
+
+    assign tick    = busy && (period != 0) && (tcnt == 0);
+    assign rd_data = rows[rd_row];
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            busy <= 1'b0;
+            cap  <= 1'b0;
+            tcnt <= '0;
+            x    <= '0;
+            y    <= '0;
+            sx0  <= '0;
+            sx1  <= '0;
+            sy0  <= '0;
+            for (int i = 0; i < H; i++) rows[i] <= '0;
+        end else begin
+            // the result of the pixel driven last clock is on pix_in now
+            cap     <= busy;
+            cap_x   <= x;
+            cap_row <= 9'(H - 1) - 9'(y);
+            if (cap) rows[cap_row][(W - 1 - cap_x) * 3 +: 3] <= pix_in;
+
+            if (start) begin
+                busy <= 1'b1;
+                if (!cont) tcnt <= '0;
+                sx0  <= rx0;
+                sx1  <= rx1;
+                sy0  <= ry0;
+                x    <= rx0;
+                y    <= ry1;
+            end else if (busy) begin
+                tcnt <= (period != 0 && tcnt + 32'd1 >= period) ? 32'd0 : tcnt + 32'd1;
+                if (x == sx1 && y == sy0) begin
+                    busy <= 1'b0;
+                end else if (x == sx1) begin
+                    x <= sx0;
+                    y <= y - XW'(1);
+                end else begin
+                    x <= x + XW'(1);
+                end
+            end
+        end
+    end
 endmodule

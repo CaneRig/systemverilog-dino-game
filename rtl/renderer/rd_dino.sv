@@ -43,7 +43,7 @@ module rd_dino (
     always_ff @(posedge i_clk) begin
         if(i_rst) begin
             ttick_count <= '0;
-        end else if(i_tick) begin
+        end else if(i_tick && i_game_state!=GAME_PAUSED && i_game_state!=GAME_GAMEOVER) begin
             ttick_count <= ttick_count + TIMER_TICK_W'(1);
         end
     end

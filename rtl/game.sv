@@ -23,7 +23,6 @@ module game
     // Score counter
     logic[15: 0] score;
     logic[15: 0] hiscore;
-    daytime_t daytime = DAYTIME_DAY;
 
     score_counter u_score(
         .i_clk(i_clk),
@@ -39,6 +38,9 @@ module game
     logic[RENDER_WIDTH-1: 0] dino_renderer;
     logic[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] obsticles_renderer;
 
+    logic                    game_tick;
+    logic[SPEED_WIDTH-1: 0]  game_speed;
+
     game_logic u_logic (
         .i_clk(i_clk),
         .i_rst(grst),
@@ -48,17 +50,20 @@ module game
 
         .o_dino_render(dino_renderer),
         .o_obsticles(obsticles_renderer),
-        .o_game_state(game_state)
+        .o_game_state(game_state),
+        .o_tick(game_tick),
+        .o_speed(game_speed)
     );
 
     // Game renderer
-	 /*
     game_renderer u_renderer (
         .i_clk(i_clk),
         .i_rst(i_rst),
+        .i_tick(game_tick),
+        .i_speed(game_speed),
+        .i_game_state(game_state),
         .i_dino(dino_renderer),
         .i_obsticles(obsticles_renderer),
-        .i_daytime(daytime),
         .i_score(score),
         .i_hiscore(hiscore),
 
@@ -68,12 +73,4 @@ module game
         .o_hs(o_hs),
         .o_vs(o_vs)
     );
-	 */
-
-    assign o_r = '0;
-    assign o_g = '0;
-    assign o_b = '0;
-    assign o_hs = '0;
-    assign o_vs = '0;
-
 endmodule

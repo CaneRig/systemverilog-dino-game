@@ -23,8 +23,7 @@ Headless tests (RD_GUI=0), grouped by renderer:
                test_sky_night_elements, test_sky_drift_invariants
     rd_score   test_score_corner_values, test_score_random_vs_model
     rd_overlay test_overlay_states, test_overlay_random_vs_model
-    known      test_sprites_upright_known_issue,
-    issues     test_dino_has_visible_ink_known_issue (plus the two above)
+    sprites    test_sprites_upright, test_dino_ink_is_foreground
 
 Renderers are checked against the texture RTL they are built from (ref_*
 instances in dut.sv) and against small Python models of their own logic (see
@@ -60,7 +59,7 @@ from rdlib import (
     TEX_DINO_DUCK, TEX_DINO_IDLE, TEX_DINO_IDLE1, TEX_DINO_RUN, TEX_NONE,
     TEX_PTERODACTYL, SkyModel, bbox, check, code, defaults, dino_frame, diff, drive,
     ascii_img, fmt, grid, hor_reset_x, hor_step, images_equal, lanes, module, opaque_count,
-    pack, probe, render, render_ref, reset, same, score_cell_at, score_cells,
+    DEFAULT_CROP, pack, probe, render, render_ref, reset, same, scan_frame, scan_region, SCREEN_HEIGHT, score_cell_at, score_cells,
     setup, stream, tick, unpack, val,
 )
 
@@ -139,6 +138,53 @@ async def test_back_to_back_matches_slow(dut):
                 f"({seeded('vars=' + str(v))})"
             )
         dut._log.info("  [%s] %d streamed pixels agree with held ones", m["name"], len(pts))
+
+
+@cocotb.test(timeout_time=SIM_LIMIT_US * 40, timeout_unit="us")
+async def test_scanner_matches_pixel_reads(dut):
+    """The in-simulator full-screen scan (what the viewer shows) equals reading
+    the same pixels one at a time, for every renderer, and its tick pulses once
+    per frame at the first pixel."""
+    if GUI:
+        return
+    await setup(dut)
+    for idx, m in enumerate(MODULES):
+        v = mod_apply(dut, m["name"])
+        win = m["window"](v)
+        t0 = time.perf_counter()
+        frame = await scan_frame(dut, idx, 0)
+        scan_s = time.perf_counter() - t0
+        ref = await render(dut, m["out"], win, 1)
+        x0, y0, w, h = win
+        for r in range(h):
+            y = y0 + h - 1 - r
+            got = frame[SCREEN_HEIGHT - 1 - y][x0:x0 + w]
+            assert all(same(a, b) for a, b in zip(got, ref[r])), (
+                f"{m['name']}: scan differs from per-pixel reads on y={y}: "
+                f"{diff([got], [ref[r]], (x0, y, w, 1))}"
+            )
+        # a cropped scan, and a frame scanned in two bands, equal the same pixels of the full frame
+        sub = (x0 + 3, y0 + 2, max(1, w // 2), max(1, h // 2))
+        part = await scan_region(dut, idx, sub, 0)
+        for r, row in enumerate(part):
+            y = sub[1] + sub[3] - 1 - r
+            full = frame[SCREEN_HEIGHT - 1 - y][sub[0]:sub[0] + sub[2]]
+            assert all(same(a, b) for a, b in zip(row, full)), f"{m['name']}: cropped scan differs on y={y}"
+        top = await scan_region(dut, idx, (x0, y0 + h // 2, w, h - h // 2), 0)
+        bottom = await scan_region(dut, idx, (x0, y0, w, h // 2), 0, cont=True)
+        assert all(same(a, b) for ra, rb in zip(top + bottom, ref) for a, b in zip(ra, rb)), (
+            f"{m['name']}: a frame scanned in two bands differs from the per-pixel reads")
+        dut._log.info("  [%s] full-screen scan (%.1f s) matches %dx%d per-pixel reads; crop and bands too",
+                      m["name"], scan_s, w, h)
+    # tick: one pulse per frame at period >= frame size, none when period = 0
+    await reset(dut)
+    mod_apply(dut, "rd_dino")
+    await scan_frame(dut, 0, SCREEN_WIDTH * SCREEN_HEIGHT)
+    check("dino tick counter after one frame", val(dut.dino_dbg_ticks, "dino_dbg_ticks"), 1)
+    await scan_frame(dut, 0, 0)
+    check("dino tick counter after a paused frame", val(dut.dino_dbg_ticks, "dino_dbg_ticks"), 1)
+    await scan_frame(dut, 0, 50_000)
+    check("dino tick counter after a 50000-clock period", val(dut.dino_dbg_ticks, "dino_dbg_ticks"), 5)
 
 
 @cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
@@ -987,35 +1033,58 @@ class GuiLink:
 
 def public_modules() -> list[dict]:
     """The module table without its functions, for the viewer."""
-    keep = ("name", "vars", "step")
+    keep = ("name", "vars")
     out = []
     for m in MODULES:
         d = {k: m[k] for k in keep}
         d["has_tick"] = m["tick"] is not None
         d["has_night"] = "night_level" in m
+        d["crop"] = DEFAULT_CROP[m["name"]]
         out.append(d)
     return out
 
 
-async def gui_frame(dut, req: dict, totals: dict) -> dict:
-    """Serve one viewer request: apply the variables, advance ticks, render the
-    renderer's window, gather the debug panel."""
+CHUNK_PIXELS = 6000          # pixels per band sent to the viewer while a frame streams in
+
+
+def clamp_crop(crop):
+    """(x, y, w, h) clamped to the screen."""
+    x, y, w, h = (int(v) for v in crop)
+    x = min(max(0, x), SCREEN_WIDTH - 1)
+    y = min(max(0, y), SCREEN_HEIGHT - 1)
+    return x, y, min(max(1, w), SCREEN_WIDTH - x), min(max(1, h), SCREEN_HEIGHT - y)
+
+
+async def gui_frame(dut, req: dict, totals: dict, link) -> None:
+    """Serve one viewer request. The viewer's crop rectangle is scanned inside
+    the simulator one pixel per clock, in bands of rows from the top; each band
+    is sent as soon as it is read, so the picture streams in. The tick input of
+    every renderer pulses for one clock every `period` clocks from the first
+    pixel (the frame start)."""
     idx = req["mod"]
     m = MODULES[idx]
     if req.get("reset"):
         await reset(dut)
         totals.clear()
     m["apply"](dut, req["vars"])
-    ticks = int(req.get("ticks", 0))
-    if ticks and m["tick"]:
-        await tick(dut, m["tick"], ticks)
-        totals[idx] = totals.get(idx, 0) + ticks
     await ClockCycles(dut.clk, 2)
 
-    step = max(1, int(req.get("step", m["step"])))
-    win = m["window"](req["vars"])
+    cx, cy, cw, ch = clamp_crop(req.get("crop") or DEFAULT_CROP[m["name"]])
+    n = cw * ch
+    period = 0 if req.get("paused") else max(1, int(req.get("period", n)))
+    fired = 0 if not period else (n - 1) // period + 1
+    totals["ticks"] = totals.get("ticks", 0) + fired
+
+    link.reply({"type": "begin", "mod": idx, "x0": cx, "y0": cy, "w": cw, "h": ch})
+    rows_per = max(1, CHUNK_PIXELS // cw)
+    img = []
     started = time.perf_counter()
-    img = await render(dut, m["out"], win, step)
+    for r0 in range(0, ch, rows_per):
+        nr = min(rows_per, ch - r0)
+        win = (cx, cy + ch - r0 - nr, cw, nr)        # nr rows ending r0 rows below the top
+        rows = await scan_region(dut, idx, win, period, cont=r0 > 0)
+        img += rows
+        link.reply({"type": "rows", "r0": r0, "pixels": [[code(p) for p in row] for row in rows]})
     elapsed = time.perf_counter() - started
 
     hist: dict[str, int] = {}
@@ -1023,27 +1092,24 @@ async def gui_frame(dut, req: dict, totals: dict) -> dict:
         for p in row:
             key = "transparent" if p[1] else f"opaque {COLOR_NAMES[p[2]]}"
             hist[key] = hist.get(key, 0) + 1
-    bb = bbox(img, win[0], win[1], step)
+    bb = bbox(img, cx, cy, 1)
     debug = [["#", "render"],
-             ["window x", f"{win[0]}..{win[0] + win[2] - 1}"],
-             ["window y", f"{win[1]}..{win[1] + win[3] - 1}"],
-             ["samples", f"{len(img[0])}x{len(img)} (step {step})"],
+             ["crop x", f"{cx}..{cx + cw - 1}"],
+             ["crop y", f"{cy}..{cy + ch - 1}"],
+             ["frame clocks", f"{n} ({cw}x{ch})"],
              ["render time", f"{elapsed * 1000:.0f} ms"]]
     debug += [[f"  {k}", f"{v}"] for k, v in sorted(hist.items())]
-    debug += [["opaque bbox", "none" if bb is None else f"({bb[0]},{bb[1]})-({bb[2]},{bb[3]})"],
-              ["ticks since reset", f"{totals.get(idx, 0)}" if m["tick"] else "n/a"]]
+    debug += [["opaque bbox", "none" if bb is None else f"({bb[0]},{bb[1]})-({bb[2]},{bb[3]})"]]
+    if m["tick"]:
+        debug += [["#", "i_tick (all renderers)"],
+                  ["period", f"1 clock every {period}" if period else "paused"],
+                  ["ticks this frame", f"{fired}"],
+                  ["ticks since reset", f"{totals['ticks']}"]]
     debug += m["debug"](dut)
-    out_px = unpack(val(getattr(dut, m["out"]), m["out"]))
-    debug += [["#", "output (last pixel)"],
-              ["o_valid", f"{out_px[0]}"], ["o_trnsp", f"{out_px[1]}"],
-              ["o_color", f"{COLOR_NAMES[out_px[2]]} ({out_px[2]})"]]
 
-    dut._log.info("viewer: %s, %d tick(s), %dx%d samples in %.0f ms", m["name"], ticks,
-                  len(img[0]), len(img), elapsed * 1000)
+    dut._log.info("viewer: %s, %d tick(s), %dx%d crop in %.0f ms", m["name"], fired, cw, ch, elapsed * 1000)
     night = val(getattr(dut, m["night_level"]), m["night_level"]) if "night_level" in m else None
-    return {"type": "frame", "mod": idx, "x0": win[0], "y0": win[1], "step": step,
-            "pixels": [[code(p) for p in row] for row in img], "debug": debug,
-            "night": night}
+    link.reply({"type": "end", "debug": debug, "night": night})
 
 
 @cocotb.test(timeout_time=1800, timeout_unit="sec")
@@ -1055,10 +1121,12 @@ async def test_viewer(dut):
 
     await setup(dut)
     link = GuiLink(dut._log)
-    totals: dict[int, int] = {}
+    totals: dict = {}
 
     try:
-        link.reply({"type": "modules", "mods": public_modules()})
+        link.reply({"type": "modules", "mods": public_modules(),
+                    "frame_clocks": SCREEN_WIDTH * SCREEN_HEIGHT,
+                    "screen": [SCREEN_WIDTH, SCREEN_HEIGHT]})
         while True:
             req = link.request()
             cmd = req.get("cmd")
@@ -1066,7 +1134,7 @@ async def test_viewer(dut):
                 break
             if cmd != "render":
                 continue
-            link.reply(await gui_frame(dut, req, totals))
+            await gui_frame(dut, req, totals, link)
     except GuiClosed as exc:
         dut._log.info("viewer session ended: %s", exc)
     finally:
@@ -1074,48 +1142,44 @@ async def test_viewer(dut):
 
 
 # --------------------------------------------------------------------------- #
-# Known issues found while building this test (expect_fail until fixed)
+# Sprite-level regressions (found while building this test)
 # --------------------------------------------------------------------------- #
 
-@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us", expect_fail=not GUI)
-async def test_sprites_upright_known_issue(dut):
-    """KNOWN ISSUE: with (0, 0) at the bottom-left and y growing upward, the
-    sprites come out upside down. The generated LUTs list the PNG's top row as
-    row 0 and texture_controller puts row 0 at the lowest y (the old texture
-    viewer draws y downward, which hides it). Seen on the digit '1', whose
-    base should be its widest row, at the bottom. Expected to fail until the
-    row order or texture_controller is flipped."""
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_sprites_upright(dut):
+    """With (0, 0) at the bottom-left and y growing upward the sprites stand
+    upright: the digit 1 has its base (widest row) in the lower half and the
+    digit 7 its bar (widest row) in the upper half. This failed while the
+    generated LUTs had the PNG's top row as row 0; sprite_gen --flip-y fixes it."""
     if GUI:
         return
     await setup(dut)
-    win = (300, 99, 9, 14)
-    img = await render_ref(dut, "ref_number", (300, 100), 1, win)
-    widths = [sum(1 for p in row if not p[1]) for row in img]   # top row first
-    rows = [i for i, w in enumerate(widths) if w]
-    assert rows, "the digit 1 is blank -- vacuous"
-    widest = max(rows, key=lambda i: widths[i])
-    mid = (rows[0] + rows[-1]) / 2
-    assert widest > mid, (
-        f"the digit 1's widest row is row {widest} of {rows[0]}..{rows[-1]} counted from the "
-        f"top (y grows upward): its base is at the top, i.e. the glyph is upside down\n"
-        f"{ascii_img(img)}"
-    )
+    for digit, want_top in ((1, False), (7, True)):
+        img = await render_ref(dut, "ref_number", (300, 100), digit, (300, 99, 9, 14))
+        widths = [sum(1 for p in row if not p[1]) for row in img]   # top row first
+        rows = [i for i, w in enumerate(widths) if w]
+        assert rows, f"the digit {digit} is blank -- vacuous"
+        widest = max(rows, key=lambda i: widths[i])      # first row of maximal width
+        mid = (rows[0] + rows[-1]) / 2
+        ok = widest < mid if want_top else widest > mid
+        assert ok, (
+            f"the digit {digit}'s widest row is row {widest} of {rows[0]}..{rows[-1]} counted "
+            f"from the top (y grows upward); expected it in the "
+            f"{'upper' if want_top else 'lower'} half -- the glyph looks upside down\n"
+            f"{ascii_img(img)}"
+        )
 
 
-@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us", expect_fail=not GUI)
-async def test_dino_has_visible_ink_known_issue(dut):
-    """KNOWN ISSUE (confirm the intent): every opaque pixel of the dino has the
-    colour NONE, none is FG, so unless color_picker paints opaque-NONE pixels
-    in the ink colour the dino is invisible against the sky. (tex_dino's
-    source art is light ink, which sprite_gen classes as background; the
-    cacti and pterodactyl are dark ink and come out FG.) Expected to fail
-    until that is settled."""
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_dino_ink_is_foreground(dut):
+    """Every opaque pixel of the dino is drawn in the FG colour (it used to come
+    out as colour NONE, i.e. invisible against the sky)."""
     if GUI:
         return
     await setup(dut)
     mod_apply(dut, "rd_dino", state=GAME_RUNNING, texture=TEX_DINO_RUN, x=130, y=0)
     img = await render(dut, "dino_out", dino_window(130, 0))
-    colours = {COLOR_NAMES[p[2]] for row in img for p in row if not p[1]}
-    assert FG in {p[2] for row in img for p in row if not p[1]}, (
-        f"opaque dino pixels have colours {sorted(colours)}; none are FG"
+    colours = {p[2] for row in img for p in row if not p[1]}
+    assert colours == {FG}, (
+        f"opaque dino pixels have colours {sorted(COLOR_NAMES[c] for c in colours)}; expected only FG"
     )

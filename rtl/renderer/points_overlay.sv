@@ -4,6 +4,8 @@ import dino_pkg::*;
 // points_overlay.sv
 // Stacked image overlay. The lower-index are located lower in the stack
 // The layer `i` is skipped iff `i_trnsp[i]|~i_valid[i]`
+// The result is registered (one clock of latency); o_valid is high once every
+// layer is valid.
 // =============================================================================
 
 module points_overlay#(
@@ -14,7 +16,7 @@ module points_overlay#(
 
     input screen_color[LAYER_COUNT-1: 0] i_color,
 
-    input loigc       [LAYER_COUNT-1: 0] i_trnsp,
+    input logic       [LAYER_COUNT-1: 0] i_trnsp,
 
     input logic       [LAYER_COUNT-1: 0] i_valid,
 
@@ -22,37 +24,25 @@ module points_overlay#(
     output logic        o_trnsp,
     output logic        o_valid
 );
-    screen_color[LAYER_COUNT-1: 0] colors;
-    logic       [LAYER_COUNT-1: 0] ntrnsps;
-    
-    logic valid;
 
     always_ff @(posedge i_clk) begin
         if(i_rst) begin
-            valid <= '0;
-            colors <= '0;
-            ntrnsps <= '1;
+            o_color <= SCREEN_COLOR_NONE;
+            o_trnsp <= 1'b1;
+            o_valid <= 1'b0;
         end else begin
+            o_color <= SCREEN_COLOR_NONE;
+            o_trnsp <= 1'b1;
+
+            // the last (highest) opaque layer wins
             for (int i=0; i<LAYER_COUNT; i+=1) begin
-                if(i_valid[i]) begin
-                    colors[i] <= i_color[i];
-                    ntrnsps[i] <= ~i_trnsp[i];
+                if(i_valid[i] && !i_trnsp[i]) begin
+                    o_color <= i_color[i];
+                    o_trnsp <= 1'b0;
                 end
             end
 
-            valid <= valid | (|i_valid);
-        end
-    end
-
-    always_comb begin
-        o_color = '0;
-        o_valid = valid;
-        o_trnsp = '0;
-
-        for (int i=0; i<LAYER_COUNT; ++i) begin
-            if(ntrnsps[i]) begin
-                o_color = colors[i];
-            end
+            o_valid <= &i_valid;
         end
     end
 

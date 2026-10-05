@@ -129,10 +129,11 @@ def code(color: int, trnsp: int) -> int:
 async def grab(dut, idx: int, frame: int, margin: int = MARGIN,
                 pan_u: int = 0, pan_v: int = 0) -> list[list[int]]:
     """Render one frame of texture `idx` into a grid of pixel codes, panned
-    by (pan_u, pan_v) so the window can be moved far out of bounds."""
+    by (pan_u, pan_v) so the window can be moved far out of bounds. The game
+    has (0, 0) at the bottom-left with y up, so the first row is the *highest* v."""
     m = MODS[idx]
     rows = []
-    for v in range(pan_v - margin, pan_v + m["height"] + margin):
+    for v in range(pan_v + m["height"] + margin - 1, pan_v - margin - 1, -1):
         row = [code(*(await sample(dut, idx, frame, u, v))[1:])
                for u in range(pan_u - margin, pan_u + m["width"] + margin)]
         rows.append(row)

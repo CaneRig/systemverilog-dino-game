@@ -20,97 +20,51 @@ module tex_ptero_p1 #(
     output logic                         o_trnsp
 );
 
-    localparam int IMAGE_WIDTH  = 8;
+    localparam int IMAGE_WIDTH  = 14;
     localparam int IMAGE_HEIGHT = 14;
-    localparam int UY_W     = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
-    localparam int LUT_ROWS = 1 << UY_W;   // padded so uy can never overrun
+    localparam int UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
+    localparam int NFRAMES      = 2;
 
-    // 1 = TARGET_COLOR. Bit IMAGE_WIDTH-1 is the leftmost texel.
-    localparam logic [1:0][LUT_ROWS-1:0][IMAGE_WIDTH-1:0] COLOR_LUT = '{
+    // 1 = transparent. Row 0 is the bottom row (y grows upward).
+    localparam logic [1:0][IMAGE_HEIGHT-1:0][IMAGE_WIDTH-1:0] TRNSP_LUT = '{
         '{  // frame 1
-            8'b00000000,  // row 15
-            8'b00000000,  // row 14
-            8'b11000000,  // row 13
-            8'b11000000,  // row 12
-            8'b11110000,  // row 11
-            8'b11110000,  // row 10
-            8'b11110000,  // row 9
-            8'b11110000,  // row 8
-            8'b11111100,  // row 7
-            8'b11111100,  // row 6
-            8'b11111111,  // row 5
-            8'b11111111,  // row 4
-            8'b11111111,  // row 3
-            8'b11111111,  // row 2
-            8'b11111111,  // row 1
-            8'b11111111   // row 0
+            14'b11111111111111,  // row 13
+            14'b11111111111111,  // row 12
+            14'b11111111111111,  // row 11
+            14'b11111111111111,  // row 10
+            14'b11111111111111,  // row 9
+            14'b11111111111111,  // row 8
+            14'b11111111111111,  // row 7
+            14'b11111111111111,  // row 6
+            14'b11111111111111,  // row 5
+            14'b11111111111111,  // row 4
+            14'b11111111111111,  // row 3
+            14'b11111111111111,  // row 2
+            14'b11111111111111,  // row 1
+            14'b11111111111111   // row 0
         },
         '{  // frame 0
-            8'b00000000,  // row 15
-            8'b00000000,  // row 14
-            8'b00000000,  // row 13
-            8'b00000000,  // row 12
-            8'b00000000,  // row 11
-            8'b00000000,  // row 10
-            8'b00000000,  // row 9
-            8'b00000000,  // row 8
-            8'b00000000,  // row 7
-            8'b00000000,  // row 6
-            8'b00000000,  // row 5
-            8'b00000000,  // row 4
-            8'b00001111,  // row 3
-            8'b00001111,  // row 2
-            8'b00111111,  // row 1
-            8'b00111111   // row 0
+            14'b00111111111111,  // row 13
+            14'b00111111111111,  // row 12
+            14'b00001111111111,  // row 11
+            14'b00001111111111,  // row 10
+            14'b00000011111111,  // row 9
+            14'b00000011111111,  // row 8
+            14'b11000000111111,  // row 7
+            14'b11000000111111,  // row 6
+            14'b11000000001111,  // row 5
+            14'b11000000001111,  // row 4
+            14'b11000000000011,  // row 3
+            14'b11000000000011,  // row 2
+            14'b11000000000000,  // row 1
+            14'b11000000000000   // row 0
         }
     };
 
-    // 1 = transparent. Padding rows are fully transparent.
-    localparam logic [1:0][LUT_ROWS-1:0][IMAGE_WIDTH-1:0] TRNSP_LUT = '{
-        '{  // frame 1
-            8'b11111111,  // row 15
-            8'b11111111,  // row 14
-            8'b00111111,  // row 13
-            8'b00111111,  // row 12
-            8'b00001111,  // row 11
-            8'b00001111,  // row 10
-            8'b00001111,  // row 9
-            8'b00001111,  // row 8
-            8'b00000011,  // row 7
-            8'b00000011,  // row 6
-            8'b00000000,  // row 5
-            8'b00000000,  // row 4
-            8'b00000000,  // row 3
-            8'b00000000,  // row 2
-            8'b00000000,  // row 1
-            8'b00000000   // row 0
-        },
-        '{  // frame 0
-            8'b11111111,  // row 15
-            8'b11111111,  // row 14
-            8'b11111111,  // row 13
-            8'b11111111,  // row 12
-            8'b11111111,  // row 11
-            8'b11111111,  // row 10
-            8'b11111111,  // row 9
-            8'b11111111,  // row 8
-            8'b11111111,  // row 7
-            8'b11111111,  // row 6
-            8'b11111111,  // row 5
-            8'b11111111,  // row 4
-            8'b11110000,  // row 3
-            8'b11110000,  // row 2
-            8'b11000000,  // row 1
-            8'b11000000   // row 0
-        }
-    };
-
-    logic [IMAGE_WIDTH-1:0] hline_color;
     logic [IMAGE_WIDTH-1:0] hline_trnsp;
     logic [UY_W-1:0]        uy;
 
     always_comb begin
-        hline_color = COLOR_LUT[i_frame][uy];
         hline_trnsp = TRNSP_LUT[i_frame][uy];
     end
 
@@ -126,7 +80,6 @@ module tex_ptero_p1 #(
         .i_py        (i_py),
         .i_tx        (i_tx),
         .i_ty        (i_ty),
-        .hline_color (hline_color),
         .hline_trnsp (hline_trnsp),
         .uy          (uy),
         .o_valid     (o_valid),

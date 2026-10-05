@@ -20,105 +20,47 @@ module tex_horizon_p1 #(
     output logic                         o_trnsp
 );
 
-    localparam int IMAGE_WIDTH  = 19;
-    localparam int IMAGE_HEIGHT = 7;
-    localparam int UY_W     = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
-    localparam int LUT_ROWS = 1 << UY_W;   // padded so uy can never overrun
+    localparam int IMAGE_WIDTH  = 14;
+    localparam int IMAGE_HEIGHT = 5;
+    localparam int UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
+    localparam int NFRAMES      = 4;
 
-    // 1 = TARGET_COLOR. Bit IMAGE_WIDTH-1 is the leftmost texel.
-    localparam logic [3:0][LUT_ROWS-1:0][IMAGE_WIDTH-1:0] COLOR_LUT = '{
+    // 1 = transparent. Row 0 is the bottom row (y grows upward).
+    localparam logic [3:0][IMAGE_HEIGHT-1:0][IMAGE_WIDTH-1:0] TRNSP_LUT = '{
         '{  // frame 3
-            19'b0000000000000000000,  // row 7
-            19'b0000000000000000000,  // row 6
-            19'b0000000000000000000,  // row 5
-            19'b1000000000000011111,  // row 4
-            19'b1100000000000110000,  // row 3
-            19'b0011100000011000000,  // row 2
-            19'b0000110000100000000,  // row 1
-            19'b0000011111100000000   // row 0
+            14'b11110000001111,  // row 4
+            14'b11100111101111,  // row 3
+            14'b10001111110011,  // row 2
+            14'b00111111111100,  // row 1
+            14'b01111111111110   // row 0
         },
         '{  // frame 2
-            19'b0000000000000000000,  // row 7
-            19'b0000000001111111110,  // row 6
-            19'b0000000011000000011,  // row 5
-            19'b1111111110000000001,  // row 4
-            19'b0000000000000000000,  // row 3
-            19'b0000000000000000000,  // row 2
-            19'b0000000000000000000,  // row 1
-            19'b0000000000000000000   // row 0
+            14'b11110000001111,  // row 4
+            14'b11100111100111,  // row 3
+            14'b10001111110011,  // row 2
+            14'b00111111111100,  // row 1
+            14'b01111111111110   // row 0
         },
         '{  // frame 1
-            19'b0000000000000000000,  // row 7
-            19'b0000000000000000000,  // row 6
-            19'b0000000000000000000,  // row 5
-            19'b1111111111111111111,  // row 4
-            19'b0000000000000000000,  // row 3
-            19'b0000000000000000000,  // row 2
-            19'b0000000000000000000,  // row 1
-            19'b0000000000000000000   // row 0
+            14'b11110000001111,  // row 4
+            14'b11100111101111,  // row 3
+            14'b10001111110011,  // row 2
+            14'b00111111111100,  // row 1
+            14'b01111111111110   // row 0
         },
         '{  // frame 0
-            19'b0000000000000000000,  // row 7
-            19'b0000000000000000000,  // row 6
-            19'b0000000000000000000,  // row 5
-            19'b1111111111111111111,  // row 4
-            19'b0000000000000000000,  // row 3
-            19'b0000000000000000000,  // row 2
-            19'b0000000000000000000,  // row 1
-            19'b0000000000000000000   // row 0
+            14'b11111111111111,  // row 4
+            14'b11111111111111,  // row 3
+            14'b11111111111111,  // row 2
+            14'b11111111111111,  // row 1
+            14'b00000000000000   // row 0
         }
     };
 
-    // 1 = transparent. Padding rows are fully transparent.
-    localparam logic [3:0][LUT_ROWS-1:0][IMAGE_WIDTH-1:0] TRNSP_LUT = '{
-        '{  // frame 3
-            19'b1111111111111111111,  // row 7
-            19'b1111111111111111111,  // row 6
-            19'b1111111111111111111,  // row 5
-            19'b0111111111111100000,  // row 4
-            19'b0011111111111001111,  // row 3
-            19'b1100011111100111111,  // row 2
-            19'b1111001111011111111,  // row 1
-            19'b1111100000011111111   // row 0
-        },
-        '{  // frame 2
-            19'b1111111111111111111,  // row 7
-            19'b1111111110000000001,  // row 6
-            19'b1111111100111111100,  // row 5
-            19'b0000000001111111110,  // row 4
-            19'b1111111111111111111,  // row 3
-            19'b1111111111111111111,  // row 2
-            19'b1111111111111111111,  // row 1
-            19'b1111111111111111111   // row 0
-        },
-        '{  // frame 1
-            19'b1111111111111111111,  // row 7
-            19'b1111111111111111111,  // row 6
-            19'b1111111111111111111,  // row 5
-            19'b0000000000000000000,  // row 4
-            19'b1111111111111111111,  // row 3
-            19'b1111111111111111111,  // row 2
-            19'b1111111111111111111,  // row 1
-            19'b1111111111111111111   // row 0
-        },
-        '{  // frame 0
-            19'b1111111111111111111,  // row 7
-            19'b1111111111111111111,  // row 6
-            19'b1111111111111111111,  // row 5
-            19'b0000000000000000000,  // row 4
-            19'b1111111111111111111,  // row 3
-            19'b1111111111111111111,  // row 2
-            19'b1111111111111111111,  // row 1
-            19'b1111111111111111111   // row 0
-        }
-    };
-
-    logic [IMAGE_WIDTH-1:0] hline_color;
     logic [IMAGE_WIDTH-1:0] hline_trnsp;
     logic [UY_W-1:0]        uy;
 
     always_comb begin
-        hline_color = COLOR_LUT[i_frame][uy];
         hline_trnsp = TRNSP_LUT[i_frame][uy];
     end
 
@@ -134,7 +76,6 @@ module tex_horizon_p1 #(
         .i_py        (i_py),
         .i_tx        (i_tx),
         .i_ty        (i_ty),
-        .hline_color (hline_color),
         .hline_trnsp (hline_trnsp),
         .uy          (uy),
         .o_valid     (o_valid),

@@ -1,0 +1,1 @@
+- if new textures added, they could be re-registered for `texture_visualizer` test via `python sim/cocotb/texture_visualizer/gen_dut.py`

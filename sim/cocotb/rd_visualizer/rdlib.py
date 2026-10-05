@@ -14,7 +14,7 @@ import random
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, FallingEdge
+from cocotb.triggers import ClockCycles, FallingEdge, Timer
 
 CLK_PERIOD_NS = 10
 SEED = int(os.environ.get("SEED", 0))
@@ -175,6 +175,8 @@ IDLE = {
     "score_val": 0, "hiscore_val": 0,
     "ovl_state": GAME_RUNNING,
     "ref_tx": 0, "ref_ty": 0, "ref_frame": 0,
+    "scan_start": 0, "scan_sel": 0, "scan_period": 0, "scan_row": 0,
+    "scan_x0": 0, "scan_x1": 0, "scan_y0": 0, "scan_y1": 0, "scan_cont": 0,
 }
 
 
@@ -186,7 +188,7 @@ def drive(dut, **kw) -> None:
 async def setup(dut) -> None:
     """Start the clock, reset, park every input in a known idle state."""
     random.seed(SEED)
-    cocotb.start_soon(Clock(dut.clk, CLK_PERIOD_NS, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, CLK_PERIOD_NS, unit="ns", impl="gpi").start())
     dut.rst.value = 1
     drive(dut, **IDLE)
     await ClockCycles(dut.clk, 5)
@@ -233,6 +235,40 @@ async def stream(dut, outs, pts):
         px = tuple(unpack(val(s, n)) for s, n in zip(sigs, names))
         res.append(px[0] if isinstance(outs, str) else px)
     return res
+
+
+async def scan_region(dut, sel: int, win, period: int = 0, cont: bool = False):
+    """Scan the rectangle win = (x0, y0, w, h) of the screen inside the simulator
+    (dut.sv's frame_scanner, one pixel per clock) and return it as rows of
+    (1, trnsp, color) pixels, top row (largest y) first. `period` is the tick
+    period in clocks (0 = no ticks); `cont` keeps the tick phase of the previous
+    scan so a frame can be scanned in bands. The simulator does the scan on its
+    own; only one read per row comes back to Python."""
+    x0, y0, w, h = win
+    n = w * h
+    await FallingEdge(dut.clk)
+    drive(dut, scan_sel=sel, scan_period=period, scan_cont=int(cont),
+          scan_x0=x0, scan_x1=x0 + w - 1, scan_y0=y0, scan_y1=y0 + h - 1, scan_start=1)
+    await FallingEdge(dut.clk)
+    dut.scan_start.value = 0
+    await Timer((n + 6) * CLK_PERIOD_NS, unit="ns")
+    await FallingEdge(dut.clk)
+    check("scan_busy", val(dut.scan_busy, "scan_busy"), 0, "after the scan time")
+    rows = []
+    for r in range(h):
+        dut.scan_row.value = SCREEN_HEIGHT - 1 - (y0 + h - 1 - r)
+        await Timer(1, unit="ns")
+        bits = str(dut.scan_rd.value)[3 * x0:3 * (x0 + w)]
+        if len(bits) != 3 * w or set(bits) - {"0", "1"}:
+            raise ValueError(f"scan_rd row {r} has X/Z or the wrong size")
+        rows.append([(1, int(t), int(a + b, 2))
+                     for t, a, b in zip(bits[0::3], bits[1::3], bits[2::3])])
+    return rows
+
+
+async def scan_frame(dut, sel: int, period: int = 0):
+    """The whole screen, see scan_region."""
+    return await scan_region(dut, sel, (0, 0, SCREEN_WIDTH, SCREEN_HEIGHT), period)
 
 
 async def probe(dut, out: str, x: int, y: int):
@@ -572,6 +608,18 @@ for _i in range(OBST_COUNT):
     _obs_vars += [_enum(f"s{_i}_type", f"slot {_i} type", OBST_OPTS, _t),
                   _int(f"s{_i}_x", f"slot {_i} x", 0, 511, 1, _x, "px"),
                   _int(f"s{_i}_y", f"slot {_i} y", 0, 200, 1, _y, "px")]
+
+# Default crop of the viewer, (x, y, w, h) in screen pixels with (0, 0) at the
+# bottom-left. Edit these to change what each renderer shows at start-up; the
+# viewer can also change the crop live.
+DEFAULT_CROP = {
+    "rd_dino": (110, 0, 100, 70),
+    "rd_obstacles": (BORDER, 0, SCREEN_WIDTH - BORDER, 100),
+    "rd_horizon_generator": (BORDER, 24, SCREEN_WIDTH - BORDER, 30),
+    "rd_sky": (BORDER, 30, SCREEN_WIDTH - BORDER, 180),
+    "rd_score": (SC_ORIGIN_X - 5, SC_ORIGIN_Y - 4, 145, 20),
+    "rd_overlay": (260, 85, 240, 85),
+}
 
 # One entry per renderer. "window" gives the world rectangle (x0, y0, w, h) to
 # sample, which may follow the variables; "step" is the default decimation.

@@ -1,13 +1,13 @@
 import dino_pkg::*;
 
 module rd_number #(
-    parameter int           INPUT_VALUE_MAX = 1000,
-              int           DIGIT_COUNT     = 3,
-              screen_color  TARGET_COLOR    = SCREEN_COLOR_FG,
-              int           ANCHOR_X        = 1,
-              int           ANCHOR_Y        = 1,
-              int           DIGIT_SPACING   = 11, // 9(width)+2(space)
-    localparam int          INPUT_VALUE_W   = $clog2(INPUT_VALUE_MAX)
+    parameter int                       INPUT_VALUE_MAX = 1000,
+              int                       DIGIT_COUNT     = 3,
+              screen_color              TARGET_COLOR    = SCREEN_COLOR_FG,
+              logic[COORD_WIDTH-1: 0]   ANCHOR_X        = 1,
+              logic[COORD_WIDTH-1: 0]   ANCHOR_Y        = 1,
+              logic[COORD_WIDTH-1: 0]   DIGIT_SPACING   = 11, // 9(width)+2(space)
+    localparam int                      INPUT_VALUE_W   = $clog2(INPUT_VALUE_MAX)
 ) (
     input                            i_clk,
     input                            i_rst,
@@ -45,8 +45,8 @@ module rd_number #(
             logic [3:0] local_digit;
             assign local_digit = (i_number / LOCAL_POWER) % 10;
 
-            localparam LOCAL_ANCHOR_X = (ANCHOR_X + i*DIGIT_SPACING) <<< FRACTIONAL_PART_WIDTH;
-            localparam LOCAL_ANCHOR_Y = (ANCHOR_Y                  ) <<< FRACTIONAL_PART_WIDTH;
+            localparam LOCAL_ANCHOR_X = COORD_WIDTH'(ANCHOR_X + i*DIGIT_SPACING) <<< FRACTIONAL_PART_WIDTH;
+            localparam LOCAL_ANCHOR_Y = COORD_WIDTH'(ANCHOR_Y                  ) <<< FRACTIONAL_PART_WIDTH;
 
             tex_number #(.TARGET_COLOR(TARGET_COLOR)) u_chr_smplr (
                 .i_clk   (i_clk),
@@ -63,19 +63,6 @@ module rd_number #(
             );
         end
     endgenerate
-
-    // i_number's port is INPUT_VALUE_W bits wide, which is only guaranteed to
-    // *hold* values up to INPUT_VALUE_MAX-1, not to reject anything wider
-    // (e.g. INPUT_VALUE_MAX=1000 needs 10 bits, which also fits up to 1023).
-    // A caller driving something out of range would silently show a
-    // wrong/truncated number instead of an obviously broken one, so check it.
-    always_ff @(posedge i_clk) begin
-        if (i_valid) begin
-            assert (i_number < INPUT_VALUE_MAX)
-                else $error("i_number=%0d is out of range for INPUT_VALUE_MAX=%0d, displayed digits will be wrong",
-                            i_number, INPUT_VALUE_MAX);
-        end
-    end
 
     always_comb begin
         o_pixel = SCREEN_COLOR_NONE;

@@ -27,7 +27,6 @@ module texture_controller #(
     input  wire [COORD_WIDTH-1:0]        i_ty, // Texture posiiton
 
     // Texture row supplied by the parent LUT, selected by uy.
-    input  wire [IMAGE_WIDTH-1:0]        hline_color,
     input  wire [IMAGE_WIDTH-1:0]        hline_trnsp,
 
     output logic [UY_W-1:0]              uy,
@@ -70,8 +69,8 @@ module texture_controller #(
             color_next = SCREEN_COLOR_NONE;
             trnsp_next = 1'b1;
         end else begin
-            color_next = hline_color[UX_W'(IMAGE_WIDTH-1) - ux] ? TARGET_COLOR
-                                                                : SCREEN_COLOR_NONE;
+            color_next = hline_trnsp[UX_W'(IMAGE_WIDTH-1) - ux] ? SCREEN_COLOR_NONE
+                                                                : TARGET_COLOR;
             trnsp_next = hline_trnsp[UX_W'(IMAGE_WIDTH-1) - ux];
         end
     end

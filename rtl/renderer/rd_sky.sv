@@ -336,12 +336,8 @@ module rd_sky #(
     // ----------------------------------------------------------------- //
     // Combine all and render
     // ----------------------------------------------------------------- //
-    // Back to front: stars, clouds, moon (the last opaque one wins).
-    //
-    // Only the opacity of the sky sprites is used, not the colour the texture
-    // reports: they are light ink, which sprite_gen classifies as "background",
-    // so every opaque texel comes out as SCREEN_COLOR_NONE and would vanish
-    // into the sky. The element colour parameters decide what is drawn.
+
+
     always_comb begin
         o_color = SCREEN_COLOR_NONE;
         o_trnsp = 1'b1;

@@ -10,6 +10,10 @@ Usage:
     python3 sprite_gen.py dino.png -o out -n dino
     python3 sprite_gen.py run0.png run1.png run2.png -o out -n dino
     python3 sprite_gen.py run*.png -o out -n dino --rects out/dino_rects.json
+    python3 sprite_gen.py run*.png -o out -n dino --flip-y
+
+Only opacity matters (the texture controller paints every opaque texel in the
+module's TARGET_COLOR), so a pixel is either transparent or opaque.
 """
 
 import argparse
@@ -23,8 +27,7 @@ from PIL import Image, ImageDraw
 
 # Pixel classes
 TRANSPARENT = 0
-BACKGROUND = 1
-FOREGROUND = 2
+OPAQUE = 1
 
 
 @dataclass
@@ -48,24 +51,22 @@ class Rect:
 
 # ---------------------------------------------------------------- image input
 
-def classify(path: str, alpha_thr: int, lum_thr: int) -> np.ndarray:
-    """Load an image and reduce it to a (H, W) array of pixel classes."""
+def classify(path: str, alpha_thr: int) -> np.ndarray:
+    """Load an image and reduce it to a (H, W) array of TRANSPARENT / OPAQUE."""
     img = Image.open(path).convert("RGBA")
-    px = np.asarray(img, dtype=np.int32)
-    lum = (px[:, :, 0] * 299 + px[:, :, 1] * 587 + px[:, :, 2] * 114) // 1000
-    out = np.full(lum.shape, BACKGROUND, dtype=np.uint8)
-    out[lum < lum_thr] = FOREGROUND
-    out[px[:, :, 3] < alpha_thr] = TRANSPARENT
-    return out
+    alpha = np.asarray(img, dtype=np.int32)[:, :, 3]
+    return np.where(alpha < alpha_thr, TRANSPARENT, OPAQUE).astype(np.uint8)
 
 
-def load_frames(paths: list[str], alpha_thr: int, lum_thr: int) -> np.ndarray:
-    """Return a (F, H, W) stack. All frames must share one size."""
-    frames = [classify(p, alpha_thr, lum_thr) for p in paths]
+def load_frames(paths: list[str], alpha_thr: int, flip_y: bool) -> np.ndarray:
+    """Return a (F, H, W) stack. All frames must share one size. With flip_y
+    row 0 is the bottom row of the image."""
+    frames = [classify(p, alpha_thr) for p in paths]
     shapes = {f.shape for f in frames}
     if len(shapes) != 1:
         raise SystemExit(f"frames have different sizes: {shapes}")
-    return np.stack(frames)
+    stack = np.stack(frames)
+    return np.ascontiguousarray(stack[:, ::-1, :]) if flip_y else stack
 
 
 # ------------------------------------------------------------ region analysis
@@ -140,60 +141,59 @@ def static_box(frames: np.ndarray, dynamic: list[Rect]) -> Rect | None:
 # ------------------------------------------------------------------- preview
 
 def write_preview(frames: np.ndarray, dynamic: list[Rect], static: Rect | None,
-                  path: str, scale: int = 8) -> None:
+                  path: str, flip_y: bool, scale: int = 8) -> None:
+    """Frame 0 with the part rectangles, always drawn the way the PNG looks
+    (rects are in LUT space, so they are un-flipped for display)."""
     h, w = frames[0].shape
+    shown = frames[0][::-1] if flip_y else frames[0]
     img = Image.new("RGB", (w, h), (235, 235, 235))
     px = img.load()
     for y in range(h):
         for x in range(w):
-            c = frames[0][y, x]
-            px[x, y] = (30, 30, 30) if c == FOREGROUND else \
-                       (200, 200, 200) if c == BACKGROUND else (235, 235, 235)
+            if shown[y, x] != TRANSPARENT:
+                px[x, y] = (30, 30, 30)
     img = img.resize((w * scale, h * scale), Image.NEAREST)
     d = ImageDraw.Draw(img)
+
+    def top(r: Rect) -> int:
+        return (h - (r.y + r.h)) if flip_y else r.y
+
     if static is not None:
-        d.rectangle([static.x * scale, static.y * scale,
+        d.rectangle([static.x * scale, top(static) * scale,
                      (static.x + static.w) * scale - 1,
-                     (static.y + static.h) * scale - 1], outline=(0, 140, 0), width=2)
+                     (top(static) + static.h) * scale - 1], outline=(0, 140, 0), width=2)
     for i, r in enumerate(dynamic):
-        d.rectangle([r.x * scale, r.y * scale,
-                     (r.x + r.w) * scale - 1, (r.y + r.h) * scale - 1],
+        d.rectangle([r.x * scale, top(r) * scale,
+                     (r.x + r.w) * scale - 1, (top(r) + r.h) * scale - 1],
                     outline=(200, 0, 0), width=2)
-        d.text((r.x * scale + 2, r.y * scale + 2), str(i), fill=(200, 0, 0))
+        d.text((r.x * scale + 2, top(r) * scale + 2), str(i), fill=(200, 0, 0))
     img.save(path)
 
 
 # -------------------------------------------------------- SystemVerilog emit
 
-def rows_of(region: np.ndarray) -> tuple[list[str], list[str]]:
-    """Encode a (H, W) region as colour and transparency row literals.
+def rows_of(region: np.ndarray) -> list[str]:
+    """Encode a (H, W) region as transparency row literals (1 = transparent).
 
     Leftmost pixel is the MSB, matching texture_controller's indexing.
     """
-    color = ["".join("1" if c == FOREGROUND else "0" for c in row) for row in region]
-    trnsp = ["".join("1" if c == TRANSPARENT else "0" for c in row) for row in region]
-    return color, trnsp
+    return ["".join("1" if c == TRANSPARENT else "0" for c in row) for row in region]
 
 
-def lut_body(planes: list[list[str]], w: int, blank: str) -> str:
-    """Emit an assignment pattern for a descending-range packed LUT.
+def lut_body(planes: list[list[str]], w: int) -> str:
+    """Emit an assignment pattern for a descending-range packed LUT, highest
+    index first (the order SystemVerilog fills a descending packed range).
 
-    Rows and frames are padded up to a power of two so a wild index can never
-    fall outside the array, and emitted highest-index-first to match how
-    SystemVerilog fills a descending packed range.
+    Nothing is padded: texture_controller only ever hands out rows
+    0..IMAGE_HEIGHT-1, and the module guards the frame index itself.
     """
-    rowpad = 1 << max(1, (max(len(p) for p in planes) - 1).bit_length())
-    fpad = 1 << max(1, (len(planes) - 1).bit_length()) if len(planes) > 1 else 1
-    planes = [p + [blank * w] * (rowpad - len(p)) for p in planes]
-    planes = planes + [[blank * w] * rowpad] * (fpad - len(planes))
-
     def rows(bits: list[str], ind: str) -> str:
         order = list(reversed(list(enumerate(bits))))
         return "\n".join(
             f"{ind}{w}'b{b}{',' if k < len(order) - 1 else ' '}  // row {i}"
             for k, (i, b) in enumerate(order))
 
-    if fpad == 1:
+    if len(planes) == 1:
         return rows(planes[0], "        ")
     return ",\n".join(
         f"        '{{  // frame {i}\n{rows(p, '            ')}\n        }}"
@@ -204,16 +204,18 @@ def emit_part(name: str, region_frames: list[np.ndarray]) -> str:
     """Generate one texture module. >1 frame adds an i_frame select input."""
     h, w = region_frames[0].shape
     nf = len(region_frames)
-    color_planes, trnsp_planes = [], []
-    for reg in region_frames:
-        c, t = rows_of(reg)
-        color_planes.append(c)
-        trnsp_planes.append(t)
+    planes = [rows_of(reg) for reg in region_frames]
 
     fw = max(1, (nf - 1).bit_length())
-    dims = f"[{(1 << fw) - 1}:0]" if nf > 1 else ""
+    dims = f"[{nf - 1}:0]" if nf > 1 else ""
     frame_port = f"    input  wire [{fw - 1}:0]{' ' * 18}i_frame,\n" if nf > 1 else ""
-    frame_idx = "[i_frame]" if nf > 1 else ""
+    nframes_decl = f"    localparam int NFRAMES      = {nf};\n" if nf > 1 else ""
+    if nf == 1:
+        lookup = "TRNSP_LUT[uy]"
+    elif nf == 1 << fw:
+        lookup = "TRNSP_LUT[i_frame][uy]"          # every i_frame value is a frame
+    else:
+        lookup = "(i_frame < NFRAMES) ? TRNSP_LUT[i_frame][uy] : '1"  # past the end: blank
 
     return f"""// Generated by sprite_gen.py -- do not edit.
 import dino_pkg::*;
@@ -238,26 +240,18 @@ module {name} #(
 
     localparam int IMAGE_WIDTH  = {w};
     localparam int IMAGE_HEIGHT = {h};
-    localparam int UY_W     = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
-    localparam int LUT_ROWS = 1 << UY_W;   // padded so uy can never overrun
-
-    // 1 = TARGET_COLOR. Bit IMAGE_WIDTH-1 is the leftmost texel.
-    localparam logic {dims}[LUT_ROWS-1:0][IMAGE_WIDTH-1:0] COLOR_LUT = '{{
-{lut_body(color_planes, w, "0")}
+    localparam int UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
+{nframes_decl}
+    // 1 = transparent. Row 0 is the bottom row (y grows upward).
+    localparam logic {dims}[IMAGE_HEIGHT-1:0][IMAGE_WIDTH-1:0] TRNSP_LUT = '{{
+{lut_body(planes, w)}
     }};
 
-    // 1 = transparent. Padding rows are fully transparent.
-    localparam logic {dims}[LUT_ROWS-1:0][IMAGE_WIDTH-1:0] TRNSP_LUT = '{{
-{lut_body(trnsp_planes, w, "1")}
-    }};
-
-    logic [IMAGE_WIDTH-1:0] hline_color;
     logic [IMAGE_WIDTH-1:0] hline_trnsp;
     logic [UY_W-1:0]        uy;
 
     always_comb begin
-        hline_color = COLOR_LUT{frame_idx}[uy];
-        hline_trnsp = TRNSP_LUT{frame_idx}[uy];
+        hline_trnsp = {lookup};
     end
 
     texture_controller #(
@@ -272,7 +266,6 @@ module {name} #(
         .i_py        (i_py),
         .i_tx        (i_tx),
         .i_ty        (i_ty),
-        .hline_color (hline_color),
         .hline_trnsp (hline_trnsp),
         .uy          (uy),
         .o_valid     (o_valid),
@@ -292,14 +285,16 @@ def emit_top(name: str, parts: list[tuple[str, Rect, bool]], nframes: int) -> st
     insts = []
     for i, (mod, r, animated) in enumerate(parts):
         fconn = "        .i_frame     (i_frame),\n" if animated else ""
+        tx = f"i_tx + COORD_WIDTH'({r.x} << FRACTIONAL_PART_WIDTH)" if r.x else "i_tx"
+        ty = f"i_ty + COORD_WIDTH'({r.y} << FRACTIONAL_PART_WIDTH)" if r.y else "i_ty"
         insts.append(f"""    {mod} #(.TARGET_COLOR(TARGET_COLOR)) u_{i} (
         .i_clk       (i_clk),
         .i_rst       (i_rst),
         .i_valid     (i_valid),
         .i_px        (i_px),
         .i_py        (i_py),
-        .i_tx        (i_tx + COORD_WIDTH'({r.x} << FRACTIONAL_PART_WIDTH)),
-        .i_ty        (i_ty + COORD_WIDTH'({r.y} << FRACTIONAL_PART_WIDTH)),
+        .i_tx        ({tx}),
+        .i_ty        ({ty}),
 {fconn}        .o_valid     (p_valid[{i}]),
         .o_color     (p_color[{i}]),
         .o_trnsp     (p_trnsp[{i}])
@@ -356,8 +351,8 @@ endmodule
 # ----------------------------------------------------------------------- main
 
 def build(paths: list[str], outdir: str, name: str, pad: int,
-          alpha_thr: int, lum_thr: int, rects_in: str | None, export_data: bool) -> None:
-    frames = load_frames(paths, alpha_thr, lum_thr)
+          alpha_thr: int, flip_y: bool, rects_in: str | None, export_data: bool) -> None:
+    frames = load_frames(paths, alpha_thr, flip_y)
     nf, h, w = frames.shape
     subdir = os.path.join(outdir, f"{name}_parts")
     os.makedirs(subdir, exist_ok=True)
@@ -375,7 +370,7 @@ def build(paths: list[str], outdir: str, name: str, pad: int,
     if export_data:
         rects_path = os.path.join(outdir, f"{name}_rects.json")
         json.dump([asdict(r) for r in dynamic], open(rects_path, "w"), indent=2)
-        write_preview(frames, dynamic, static, os.path.join(outdir, f"{name}_preview.png"))
+        write_preview(frames, dynamic, static, os.path.join(outdir, f"{name}_preview.png"), flip_y)
 
     print(f"{nf} frame(s), {w}x{h}")
     if static:
@@ -435,11 +430,12 @@ def main() -> None:
     ap.add_argument("--pad", type=int, default=1,
                     help="merge change-blobs within this many pixels")
     ap.add_argument("--alpha", type=int, default=128, help="alpha below this is transparent")
-    ap.add_argument("--lum", type=int, default=128, help="luminance below this is foreground")
+    ap.add_argument("--flip-y", action="store_true",
+                    help="flip the image upside down: LUT row 0 = the bottom row of the PNG")
     ap.add_argument("--rects", help="use hand-edited rects JSON instead of detecting")
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
-    build(a.images, a.outdir, a.name, a.pad, a.alpha, a.lum, a.rects, a.moduleonly)
+    build(a.images, a.outdir, a.name, a.pad, a.alpha, a.flip_y, a.rects, a.moduleonly)
 
 
 if __name__ == "__main__":
