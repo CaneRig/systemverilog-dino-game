@@ -96,8 +96,8 @@ module dut #(
     assign dbg_last_idx     = u_dut.last_idx;
     assign dbg_sel_type     = u_dut.sel_type;
     assign dbg_max_type_idx = u_dut.max_type_idx;
-    assign dbg_rnd_type     = u_dut.rnd_type;
-    assign dbg_rnd_gap      = u_dut.rnd_gap;
+    assign dbg_rnd_type     = u_dut.rnd_type_used;
+    assign dbg_rnd_gap      = u_dut.rnd_gap_used;
     assign dbg_gap_min      = u_dut.gap_min;
     assign dbg_new_gap      = u_dut.new_gap;
 

@@ -162,38 +162,76 @@ module obsticle_generator
     end
 
     // ----------------------------------------------------------------- //
-    // Free slot lookup (lowest free index wins)
+    // Spawn decision, pipelined (4 stages)
+    //
+    // The decision (free slot, `last.x + last.width + last.gap <= SCREEN_WIDTH`) only depends
+    // on registered state (obs_*, last_idx), and that state only changes on a tick. The next
+    // tick is far away (a game tick is ~60 Hz, PIPE_DEPTH is a handful of clocks), so the
+    // decision is computed by a free-running pipeline and read, already registered, when
+    // i_tick arrives. i_tick must come at least PIPE_DEPTH clocks after the previous tick
+    // (and after a speed / reset change).
     // ----------------------------------------------------------------- //
-    logic [SLOT_IDX_W-1: 0] free_idx;
-    logic                   free_found;
+    // stage 1: moved positions and retirement, registered
+    logic signed [X_WIDTH-1: 0] nx_x_q [OBSTICLE_COUNT];
+    logic [OBSTICLE_COUNT-1: 0] nx_active_q;
+
+    always_ff @(posedge i_clk) begin
+        for (int i = 0; i < OBSTICLE_COUNT; i++) nx_x_q[i] <= nx_x[i];
+        nx_active_q <= nx_active;
+    end
+
+    // stage 2: free slot lookup (lowest free index wins) and the last obstacle's terms
+    logic [SLOT_IDX_W-1: 0]     free_idx_c;
+    logic                       free_found_c;
 
     always_comb begin
-        free_idx   = '0;
-        free_found = 1'b0;
+        free_idx_c   = '0;
+        free_found_c = 1'b0;
         for (int i = OBSTICLE_COUNT-1; i >= 0; i--) begin
-            if (!nx_active[i]) begin
-                free_idx   = SLOT_IDX_W'(i);
-                free_found = 1'b1;
+            if (!nx_active_q[i]) begin
+                free_idx_c   = SLOT_IDX_W'(i);
+                free_found_c = 1'b1;
             end
         end
     end
 
-    // ----------------------------------------------------------------- //
-    // 3. spawn condition:  len(obstacles) == 0  ||  last.x + last.width + last.gap <= SCREEN_WIDTH
-    // ----------------------------------------------------------------- //
-    logic signed [X_WIDTH: 0]   last_edge;
-    logic signed [X_WIDTH: 0]   last_x;
-    logic signed [X_WIDTH: 0]   last_w;
-    logic signed [X_WIDTH: 0]   last_gap;
+    logic [SLOT_IDX_W-1: 0]     free_idx_s2, free_idx_s3;
+    logic                       free_found_s2, free_found_s3;
+    logic                       empty_s2;
+    logic signed [X_WIDTH: 0]   last_x_s2, last_w_s2, last_gap_s2;
+
+    always_ff @(posedge i_clk) begin
+        free_idx_s2   <= free_idx_c;
+        free_found_s2 <= free_found_c;
+        empty_s2      <= (nx_active_q == '0);
+        last_x_s2     <= (X_WIDTH+1)'(nx_x_q[last_idx]);                  // signed
+        last_w_s2     <= (X_WIDTH+1)'(width_fx(obs_type[last_idx]));      // signed, >= 0
+        last_gap_s2   <= signed'({1'b0, obs_gap[last_idx]});              // >= 0
+    end
+
+    // stage 3: the right edge of the last obstacle plus its gap
+    logic signed [X_WIDTH: 0]   last_edge_s3;
+    logic                       empty_s3;
+
+    always_ff @(posedge i_clk) begin
+        last_edge_s3  <= last_x_s2 + last_w_s2 + last_gap_s2;
+        empty_s3      <= empty_s2;
+        free_idx_s3   <= free_idx_s2;
+        free_found_s3 <= free_found_s2;
+    end
+
+    // stage 4: the decision (free_idx / free_found are the registered lookup results)
     logic                       spawn_req;
+    logic [SLOT_IDX_W-1: 0]     free_idx;
+    logic                       free_found;
+
+    always_ff @(posedge i_clk) begin
+        spawn_req  <= empty_s3 || (last_edge_s3 <= SCREEN_FX_S);
+        free_idx   <= free_idx_s3;
+        free_found <= free_found_s3;
+    end
+
     logic                       spawn_now;
-
-    assign last_x    = (X_WIDTH+1)'(nx_x[last_idx]);                  // signed
-    assign last_w    = (X_WIDTH+1)'(width_fx(obs_type[last_idx]));    // signed, >= 0
-    assign last_gap  = signed'({1'b0, obs_gap[last_idx]});            // >= 0
-    assign last_edge = last_x + last_w + last_gap;
-
-    assign spawn_req = (nx_active == '0) || (last_edge <= SCREEN_FX_S);
     assign spawn_now = spawn_req && free_found;
 
     // ----------------------------------------------------------------- //
@@ -208,7 +246,7 @@ module obsticle_generator
     ) u_rng_type (
         .i_clk      (i_clk), 
         .i_rst      (lcg_rst), 
-        .i_next     (1'b1), 
+        .i_next     (i_tick), 
         .o_value    (rnd_type_raw)
     );
 
@@ -219,48 +257,92 @@ module obsticle_generator
     ) u_rng_gap (
         .i_clk      (i_clk), 
         .i_rst      (lcg_rst), 
-        .i_next     (1'b1), 
+        .i_next     (i_tick), 
         .o_value    (rnd_gap_raw)
     );
 
-    logic [RND_W-1: 0] rnd_type;
-    logic [RND_W-1: 0] rnd_gap;
-    assign rnd_type = rnd_type_raw[31 -: RND_W];
-    assign rnd_gap  = rnd_gap_raw [31 -: RND_W];
+    logic [RND_W-1: 0] rnd_type_c;
+    logic [RND_W-1: 0] rnd_gap_c;
+    assign rnd_type_c = rnd_type_raw[31 -: RND_W];
+    assign rnd_gap_c  = rnd_gap_raw [31 -: RND_W];
 
     // ----------------------------------------------------------------- //
-    // Type selection: rand(0, get_max_obs_by_speed(speed)). The table is sorted by min_speed, so the largest legal index is enough.
+    // Type selection and gap: rand(0, get_max_obs_by_speed(speed)), then
+    //   min_gap = width * speed + MIN_GAP[type];  gap = min_gap + rand(0, min_gap / 2)
+    //
+    // Pipelined (6 stages), see the note at the spawn decision: only a comparator chain, one
+    // multiplier or one adder sits between two registers. The record carries every
+    // intermediate along with the result, so the type and the gap that are written together
+    // always belong together; the fields that nothing but the testbench reads are pruned by
+    // synthesis.
     // ----------------------------------------------------------------- //
-    logic [TYPE_IDX_W-1: 0]     max_type_idx;
-    logic [TYPE_IDX_W-1: 0]     sel_type;
-    logic [TYPE_IDX_W: 0]       type_count;
-    logic [RND_W+TYPE_IDX_W: 0] type_scaled;
+    typedef struct packed {
+        logic [SPEED_WIDTH-1: 0]    speed;
+        logic [TYPE_IDX_W-1: 0]     max_type;
+        logic [RND_W-1: 0]          rnd_type;
+        logic [RND_W-1: 0]          rnd_gap;
+        logic [TYPE_IDX_W-1: 0]     sel_type;
+        logic [GAP_W-1: 0]          w_x_speed;      // width [px] * speed [px/tick, fixed point]
+        logic [GAP_W-1: 0]          min_gap_fx;
+        logic [GAP_W-1: 0]          gap_min;
+        logic [GAP_W+RND_W-1: 0]    gap_scaled;
+        logic [GAP_W-1: 0]          new_gap;
+    } gap_pipe_t;
 
+    gap_pipe_t gp1, gp2, gp3, gp4, gp5, gp6;
+
+    logic [TYPE_IDX_W-1: 0]     max_type_c;
     always_comb begin
-        max_type_idx = TYPE_IDX_W'(NUM_TYPES-1);
+        max_type_c = TYPE_IDX_W'(NUM_TYPES-1);
         if (SPEED_GATED_TYPES) begin
-            max_type_idx = '0;
+            max_type_c = '0;
             for (int i = 0; i < NUM_TYPES; i++)
                 if (obs_min_speed(TYPE_IDX_W'(i)) <= i_speed)
-                    max_type_idx = TYPE_IDX_W'(i);
+                    max_type_c = TYPE_IDX_W'(i);
         end
     end
 
-    // uniform over [0, max_type_idx]  ==  (rnd * (max+1)) >> RND_W
-    assign type_count  = {1'b0, max_type_idx} + 1'b1;
-    assign type_scaled = rnd_type * type_count;
-    assign sel_type    = TYPE_IDX_W'(type_scaled >> RND_W);
+    always_ff @(posedge i_clk) begin
+        // 1: speed -> highest legal type (comparator chain only)
+        gp1 <= '{speed: i_speed, max_type: max_type_c, rnd_type: rnd_type_c, rnd_gap: rnd_gap_c, default: '0};
 
-    logic [GAP_W-1: 0]       gap_min;
-    logic [GAP_W-1: 0]       new_gap;
-    logic [GAP_W+RND_W-1: 0] gap_scaled;
+        // 2: uniform over [0, max_type]  ==  (rnd * (max+1)) >> RND_W   (small multiplier alone)
+        gp2          <= gp1;
+        // (widened first: a cast operand is self-determined, a 16 bit product would lose its top bits)
+        gp2.sel_type <= TYPE_IDX_W'(((RND_W+TYPE_IDX_W+1)'(gp1.rnd_type) * (RND_W+TYPE_IDX_W+1)'(gp1.max_type + 1'b1)) >> RND_W);
 
-    // width [px] * speed [px/tick, fixed point] stays in fixed point
-    logic [GAP_W-1: 0] w_x_speed;
-    assign w_x_speed  = GAP_W'(obs_width(sel_type)) * GAP_W'(i_speed);
-    assign gap_min    = w_x_speed + (GAP_W'(obs_min_gap(sel_type)) <<< F);
-    assign gap_scaled = (gap_min >> 1) * rnd_gap;
-    assign new_gap    = gap_min + GAP_W'(gap_scaled >> RND_W);
+        // 3: table lookup feeding the width * speed multiplier
+        gp3            <= gp2;
+        gp3.w_x_speed  <= GAP_W'(obs_width(gp2.sel_type)) * GAP_W'(gp2.speed);
+        gp3.min_gap_fx <= GAP_W'(obs_min_gap(gp2.sel_type)) <<< F;
+
+        // 4: minimum gap
+        gp4         <= gp3;
+        gp4.gap_min <= gp3.w_x_speed + gp3.min_gap_fx;
+
+        // 5: the random part (second multiplier alone)
+        gp5            <= gp4;
+        gp5.gap_scaled <= (gp4.gap_min >> 1) * gp4.rnd_gap;
+
+        // 6: final gap
+        gp6         <= gp5;
+        gp6.new_gap <= gp5.gap_min + GAP_W'(gp5.gap_scaled >> RND_W);
+    end
+
+    // the values the write below uses, plus the probes of what they were computed from
+    logic [TYPE_IDX_W-1: 0]     sel_type;
+    logic [GAP_W-1: 0]          new_gap;
+    logic [GAP_W-1: 0]          gap_min;
+    logic [TYPE_IDX_W-1: 0]     max_type_idx;
+    logic [RND_W-1: 0]          rnd_type_used;
+    logic [RND_W-1: 0]          rnd_gap_used;
+
+    assign sel_type      = gp6.sel_type;
+    assign new_gap       = gp6.new_gap;
+    assign gap_min       = gp6.gap_min;
+    assign max_type_idx  = gp6.max_type;
+    assign rnd_type_used = gp6.rnd_type;
+    assign rnd_gap_used  = gp6.rnd_gap;
 
     // ----------------------------------------------------------------- //
     // State update

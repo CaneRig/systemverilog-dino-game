@@ -15,10 +15,12 @@ TEMPLATE = """\
 //  Coefficients: signed Q.{frac} (value = integer / 2**{frac}), 
 //  Quantisation error: {err:.2e}
 //
-//  Two pipeline stages (latency 2 clocks from i_valid to o_valid):
+//  Pipeline, {latency} clocks from i_valid to o_valid (LATENCY):
 //    1. delay line shift and all tap products, registered (prod)
-//    2. sum of the registered products, rounded and saturated, registered (o_sample)
-//  i_valid may be high on every clock; o_valid follows it two clocks later.
+//    2. balanced adder tree of {levels} levels, registered after every {every} levels and at its end
+//       ({tree_regs} register stages)
+//    3. round and saturate, registered (o_sample)
+//  i_valid may be high on every clock; o_valid follows it LATENCY clocks later.
 // =============================================================================
 import dino_pkg::*;
 
@@ -34,6 +36,7 @@ module audio_band_filter #(
     output logic                              o_valid,
     output logic signed [AU_SAMPLE_WIDTH-1:0] o_sample
 );
+    localparam int LATENCY     = {latency};     // clocks from i_valid to o_valid
     localparam int FILTER_RATE = {fs};
     localparam int TAPS        = {taps};
     localparam int COEF_WIDTH  = {coef_width};
@@ -80,14 +83,26 @@ module audio_band_filter #(
     end
 
     // stage 2: sum, round, saturate
+    //
+    // The sum is an explicit balanced adder tree ({levels} adder levels instead of a chain of
+    // {chain}): a `acc += prod[k]` loop is a linear chain and synthesis does not rebalance it.
+    // Every node is as wide as its operands need, not ACC_WIDTH. The tree is registered after
+    // every {every} levels and at its end (the datapath registers run free, the valid bit travels
+    // with them in valid_tree).
+{tree}
+    logic [{tree_regs}-1:0] valid_tree;      // valid_tree[k]: the data of tree register stage k is a sample
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) valid_tree <= '0;
+        else       valid_tree <= {{valid_tree[{tree_regs}-2:0], valid_s1}};
+    end
+
     logic signed [ACC_WIDTH-1:0] acc;
     logic signed [ACC_WIDTH-1:0] res;
 
+    assign acc = ACC_WIDTH'({root});
+
     always_comb begin
-        acc = '0;
-        for (int k = 0; k < TAPS; k++) begin
-            acc += ACC_WIDTH'(prod[k]);
-        end
         res = (acc + ROUND) >>> COEF_FRAC;
     end
 
@@ -96,8 +111,8 @@ module audio_band_filter #(
             o_sample <= '0;
             o_valid  <= 1'b0;
         end else begin
-            o_valid <= valid_s1;
-            if (valid_s1) begin
+            o_valid <= valid_tree[{tree_regs}-1];
+            if (valid_tree[{tree_regs}-1]) begin
                 o_sample <= (res > SAT_MAX) ? AU_SAMPLE_WIDTH'(SAT_MAX) :
                             (res < SAT_MIN) ? AU_SAMPLE_WIDTH'(SAT_MIN) :
                                               AU_SAMPLE_WIDTH'(res);
@@ -108,11 +123,55 @@ endmodule
 """
 
 
+def adder_tree(taps: int, every: int) -> tuple[str, str, int, int]:
+    """SystemVerilog for a balanced adder tree over prod[0 .. taps-1], registered after every
+    `every` levels and after the last one. Returns (declarations, name of the root, number of adder
+    levels, number of register stages). A node is one bit wider than its wider operand; an odd
+    node is passed on to the next level (and registered together with the others, so every
+    path has the same number of register stages)."""
+    lines = []
+    nodes = [(f"prod[{k}]", "PROD_WIDTH") for k in range(taps)]     # (expression, width expression)
+    total = 0
+    n = taps
+    while n > 1:                                                    # number of levels
+        n = (n + 1) // 2
+        total += 1
+    level, regs = 0, 0
+    while len(nodes) > 1:
+        level += 1
+        nxt = []
+        for i in range(0, len(nodes) - 1, 2):
+            (a, wa), (b, wb) = nodes[i], nodes[i + 1]
+            w = f"PROD_WIDTH + {level}"
+            name = f"sum_l{level}_{i // 2}"
+            lines.append(f"    logic signed [{w}-1:0] {name};")
+            lines.append(f"    assign {name} = ({w})'({a}) + ({w})'({b});")
+            nxt.append((name, w))
+        if len(nodes) % 2:
+            nxt.append(nodes[-1])
+        nodes = nxt
+        if level % every == 0 or level == total:
+            regs += 1
+            reg_nodes = []
+            lines.append(f"    // --- register stage {regs}, after level {level}")
+            for name, w in nodes:
+                q = f"{name.replace('[', '_').replace(']', '')}_r{regs}"
+                lines.append(f"    logic signed [{w}-1:0] {q};")
+                reg_nodes.append((name, q, w))
+            lines.append("    always_ff @(posedge i_clk) begin")
+            for name, q, w in reg_nodes:
+                lines.append(f"        {q} <= {name};")
+            lines.append("    end")
+            nodes = [(q, w) for _, q, w in reg_nodes]
+    return "\n".join(lines), nodes[0][0], level, regs
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", type=Path, default=PROJ / "model/filter.json")
     ap.add_argument("--dst", type=Path, default=PROJ / "rtl/audio/audio_band_filter.sv")
     ap.add_argument("--coef-frac", type=int, default=14, help="fractional bits of the coefficients")
+    ap.add_argument("--reg-every", type=int, default=4, help="adder tree levels between two register stages")
     a = ap.parse_args()
 
     spec = json.loads(a.src.read_text())
@@ -122,11 +181,15 @@ def main() -> None:
     err = max(abs(c - i / (1 << a.coef_frac)) for c, i in zip(coefs, ints))
 
     body = ",\n".join(f"        {width}'sd{i}" if i >= 0 else f"        -{width}'sd{-i}" for i in ints)
+    tree, root, levels, tree_regs = adder_tree(len(ints), a.reg_every)
     a.dst.parent.mkdir(parents=True, exist_ok=True)
     a.dst.write_text(TEMPLATE.format(src=a.src.relative_to(PROJ) if a.src.is_relative_to(PROJ) else a.src,
                                      fs=fs, taps=len(ints), frac=a.coef_frac, coef_width=width,
-                                     err=err, coefs=body))
-    print(f"{a.dst}: {len(ints)} taps, fs={fs} Hz, coef Q.{a.coef_frac} ({width} bit), max error {err:.2e}")
+                                     err=err, coefs=body, tree=tree, root=root,
+                                     levels=levels, chain=len(ints) - 1, every=a.reg_every,
+                                     tree_regs=tree_regs, latency=tree_regs + 2))
+    print(f"{a.dst}: {len(ints)} taps, fs={fs} Hz, coef Q.{a.coef_frac} ({width} bit), max error {err:.2e}, "
+          f"adder tree {levels} levels / {tree_regs} register stages, latency {tree_regs + 2} clocks")
 
 
 if __name__ == "__main__":

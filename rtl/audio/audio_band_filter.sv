@@ -8,10 +8,12 @@
 //  Coefficients: signed Q.14 (value = integer / 2**14), 
 //  Quantisation error: 2.88e-05
 //
-//  Two pipeline stages (latency 2 clocks from i_valid to o_valid):
+//  Pipeline, 4 clocks from i_valid to o_valid (LATENCY):
 //    1. delay line shift and all tap products, registered (prod)
-//    2. sum of the registered products, rounded and saturated, registered (o_sample)
-//  i_valid may be high on every clock; o_valid follows it two clocks later.
+//    2. balanced adder tree of 5 levels, registered after every 4 levels and at its end
+//       (2 register stages)
+//    3. round and saturate, registered (o_sample)
+//  i_valid may be high on every clock; o_valid follows it LATENCY clocks later.
 // =============================================================================
 import dino_pkg::*;
 
@@ -27,6 +29,7 @@ module audio_band_filter #(
     output logic                              o_valid,
     output logic signed [AU_SAMPLE_WIDTH-1:0] o_sample
 );
+    localparam int LATENCY     = 4;     // clocks from i_valid to o_valid
     localparam int FILTER_RATE = 39062;
     localparam int TAPS        = 25;
     localparam int COEF_WIDTH  = 15;
@@ -97,14 +100,85 @@ module audio_band_filter #(
     end
 
     // stage 2: sum, round, saturate
+    //
+    // The sum is an explicit balanced adder tree (5 adder levels instead of a chain of
+    // 24): a `acc += prod[k]` loop is a linear chain and synthesis does not rebalance it.
+    // Every node is as wide as its operands need, not ACC_WIDTH. The tree is registered after
+    // every 4 levels and at its end (the datapath registers run free, the valid bit travels
+    // with them in valid_tree).
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_0;
+    assign sum_l1_0 = (PROD_WIDTH + 1)'(prod[0]) + (PROD_WIDTH + 1)'(prod[1]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_1;
+    assign sum_l1_1 = (PROD_WIDTH + 1)'(prod[2]) + (PROD_WIDTH + 1)'(prod[3]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_2;
+    assign sum_l1_2 = (PROD_WIDTH + 1)'(prod[4]) + (PROD_WIDTH + 1)'(prod[5]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_3;
+    assign sum_l1_3 = (PROD_WIDTH + 1)'(prod[6]) + (PROD_WIDTH + 1)'(prod[7]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_4;
+    assign sum_l1_4 = (PROD_WIDTH + 1)'(prod[8]) + (PROD_WIDTH + 1)'(prod[9]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_5;
+    assign sum_l1_5 = (PROD_WIDTH + 1)'(prod[10]) + (PROD_WIDTH + 1)'(prod[11]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_6;
+    assign sum_l1_6 = (PROD_WIDTH + 1)'(prod[12]) + (PROD_WIDTH + 1)'(prod[13]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_7;
+    assign sum_l1_7 = (PROD_WIDTH + 1)'(prod[14]) + (PROD_WIDTH + 1)'(prod[15]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_8;
+    assign sum_l1_8 = (PROD_WIDTH + 1)'(prod[16]) + (PROD_WIDTH + 1)'(prod[17]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_9;
+    assign sum_l1_9 = (PROD_WIDTH + 1)'(prod[18]) + (PROD_WIDTH + 1)'(prod[19]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_10;
+    assign sum_l1_10 = (PROD_WIDTH + 1)'(prod[20]) + (PROD_WIDTH + 1)'(prod[21]);
+    logic signed [PROD_WIDTH + 1-1:0] sum_l1_11;
+    assign sum_l1_11 = (PROD_WIDTH + 1)'(prod[22]) + (PROD_WIDTH + 1)'(prod[23]);
+    logic signed [PROD_WIDTH + 2-1:0] sum_l2_0;
+    assign sum_l2_0 = (PROD_WIDTH + 2)'(sum_l1_0) + (PROD_WIDTH + 2)'(sum_l1_1);
+    logic signed [PROD_WIDTH + 2-1:0] sum_l2_1;
+    assign sum_l2_1 = (PROD_WIDTH + 2)'(sum_l1_2) + (PROD_WIDTH + 2)'(sum_l1_3);
+    logic signed [PROD_WIDTH + 2-1:0] sum_l2_2;
+    assign sum_l2_2 = (PROD_WIDTH + 2)'(sum_l1_4) + (PROD_WIDTH + 2)'(sum_l1_5);
+    logic signed [PROD_WIDTH + 2-1:0] sum_l2_3;
+    assign sum_l2_3 = (PROD_WIDTH + 2)'(sum_l1_6) + (PROD_WIDTH + 2)'(sum_l1_7);
+    logic signed [PROD_WIDTH + 2-1:0] sum_l2_4;
+    assign sum_l2_4 = (PROD_WIDTH + 2)'(sum_l1_8) + (PROD_WIDTH + 2)'(sum_l1_9);
+    logic signed [PROD_WIDTH + 2-1:0] sum_l2_5;
+    assign sum_l2_5 = (PROD_WIDTH + 2)'(sum_l1_10) + (PROD_WIDTH + 2)'(sum_l1_11);
+    logic signed [PROD_WIDTH + 3-1:0] sum_l3_0;
+    assign sum_l3_0 = (PROD_WIDTH + 3)'(sum_l2_0) + (PROD_WIDTH + 3)'(sum_l2_1);
+    logic signed [PROD_WIDTH + 3-1:0] sum_l3_1;
+    assign sum_l3_1 = (PROD_WIDTH + 3)'(sum_l2_2) + (PROD_WIDTH + 3)'(sum_l2_3);
+    logic signed [PROD_WIDTH + 3-1:0] sum_l3_2;
+    assign sum_l3_2 = (PROD_WIDTH + 3)'(sum_l2_4) + (PROD_WIDTH + 3)'(sum_l2_5);
+    logic signed [PROD_WIDTH + 4-1:0] sum_l4_0;
+    assign sum_l4_0 = (PROD_WIDTH + 4)'(sum_l3_0) + (PROD_WIDTH + 4)'(sum_l3_1);
+    logic signed [PROD_WIDTH + 4-1:0] sum_l4_1;
+    assign sum_l4_1 = (PROD_WIDTH + 4)'(sum_l3_2) + (PROD_WIDTH + 4)'(prod[24]);
+    // --- register stage 1, after level 4
+    logic signed [PROD_WIDTH + 4-1:0] sum_l4_0_r1;
+    logic signed [PROD_WIDTH + 4-1:0] sum_l4_1_r1;
+    always_ff @(posedge i_clk) begin
+        sum_l4_0_r1 <= sum_l4_0;
+        sum_l4_1_r1 <= sum_l4_1;
+    end
+    logic signed [PROD_WIDTH + 5-1:0] sum_l5_0;
+    assign sum_l5_0 = (PROD_WIDTH + 5)'(sum_l4_0_r1) + (PROD_WIDTH + 5)'(sum_l4_1_r1);
+    // --- register stage 2, after level 5
+    logic signed [PROD_WIDTH + 5-1:0] sum_l5_0_r2;
+    always_ff @(posedge i_clk) begin
+        sum_l5_0_r2 <= sum_l5_0;
+    end
+    logic [2-1:0] valid_tree;      // valid_tree[k]: the data of tree register stage k is a sample
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) valid_tree <= '0;
+        else       valid_tree <= {valid_tree[2-2:0], valid_s1};
+    end
+
     logic signed [ACC_WIDTH-1:0] acc;
     logic signed [ACC_WIDTH-1:0] res;
 
+    assign acc = ACC_WIDTH'(sum_l5_0_r2);
+
     always_comb begin
-        acc = '0;
-        for (int k = 0; k < TAPS; k++) begin
-            acc += ACC_WIDTH'(prod[k]);
-        end
         res = (acc + ROUND) >>> COEF_FRAC;
     end
 
@@ -113,8 +187,8 @@ module audio_band_filter #(
             o_sample <= '0;
             o_valid  <= 1'b0;
         end else begin
-            o_valid <= valid_s1;
-            if (valid_s1) begin
+            o_valid <= valid_tree[2-1];
+            if (valid_tree[2-1]) begin
                 o_sample <= (res > SAT_MAX) ? AU_SAMPLE_WIDTH'(SAT_MAX) :
                             (res < SAT_MIN) ? AU_SAMPLE_WIDTH'(SAT_MIN) :
                                               AU_SAMPLE_WIDTH'(res);

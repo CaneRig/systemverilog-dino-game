@@ -10,7 +10,9 @@ import dino_pkg::*;
 module texture_controller #(
     parameter  int          IMAGE_WIDTH  = 8,
     parameter  int          IMAGE_HEIGHT = 8,
-    parameter  screen_color TARGET_COLOR = SCREEN_COLOR_FG
+    parameter  screen_color TARGET_COLOR = SCREEN_COLOR_FG,
+                int          UX_W        = (IMAGE_WIDTH  > 1) ? $clog2(IMAGE_WIDTH)  : 1,
+                int          UY_W        = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1
 ) (
     input  wire                          i_clk,
     input  wire                          i_rst,
@@ -32,10 +34,6 @@ module texture_controller #(
     output screen_color                  o_color,
     output logic                         o_trnsp
 );
-	    // Index widths, derived. Declared here so they can size the ports.
-    localparam int          UX_W         = (IMAGE_WIDTH  > 1) ? $clog2(IMAGE_WIDTH)  : 1;
-    localparam int          UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
-
     localparam int TX_INT_W = COORD_WIDTH - FRACTIONAL_PART_WIDTH;
     localparam int DW       = ((SCREEN_COORD_WIDTH > TX_INT_W) ? SCREEN_COORD_WIDTH
                                                                : TX_INT_W) + 2;

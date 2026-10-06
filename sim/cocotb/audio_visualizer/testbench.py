@@ -19,6 +19,7 @@ clocks per sample) and share the play_* pulses.
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -47,7 +48,10 @@ SOUNDS = ("press", "hit", "reached", "pause")
 SOUND_SECONDS = {"press": 0.04, "hit": 0.15, "reached": 0.35, "pause": 0.1}   # as in sound_generator
 STEP_FRAC = 16                   # triangle slope precision
 FILTER_FRAC = 14                 # audio_band_filter coefficient fraction (gen_audio_filter.py --coef-frac)
-FILTER_LATENCY = 2               # clocks from flt_i_valid to flt_o_valid
+# clocks from flt_i_valid to flt_o_valid: the generated filter states it (LATENCY), it depends on the
+# adder tree's register stages (gen_audio_filter.py --reg-every)
+FILTER_LATENCY = int(re.search(r"LATENCY\s*=\s*(\d+)",
+                               (HERE.parents[2] / "rtl" / "audio" / "audio_band_filter.sv").read_text()).group(1))
 GAME_AUDIO_EXTRA = 1             # game_audio registers sound_generator's o_next / o_sample once
 FILTER_JSON = HERE.parents[2] / "model" / "filter.json"
 

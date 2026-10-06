@@ -50,12 +50,12 @@ module rd_sky #(
     // Parameters
     // ----------------------------------------------------------------- //
     // TODO: TWEAK
-    localparam T_GROUND_Y       = 0;
+    localparam T_GROUND_Y       = 5;
     localparam T_HORIZON_Y      = 30;
     localparam T_SUN_Y          = 100;
     localparam T_SKY_ELEM_MIN_Y = 40;
-    localparam T_SKY_ELEM_MAX_Y = 120;
-    localparam T_STAR_MAX_Y     = 200;
+    localparam T_SKY_ELEM_MAX_Y = T_SKY_ELEM_MIN_Y + 128;
+    localparam T_STAR_MAX_Y     = T_SKY_ELEM_MIN_Y + 128;
 
     localparam int TIMER_W      = 16;
     localparam int LEVEL_MAX    = (1 << NIGHT_LEVEL_WIDTH) - 1;
@@ -165,7 +165,7 @@ module rd_sky #(
     ) u_rng (
         .i_clk   (i_clk),
         .i_rst   (i_rst),
-        .i_next  (1'b1),
+        .i_next  (i_tick),
         .o_value (rnd_raw)
     );
 
@@ -179,6 +179,26 @@ module rd_sky #(
     function automatic logic [COORD_WIDTH-1: 0] rand_x(input logic [7: 0] r, input int idx);
         rand_x = COORD_WIDTH'(SPAWN_X + int'((int'(r) + idx * 29) % SPAWN_JITTER)) << FRACTIONAL_PART_WIDTH;
     endfunction
+
+    // Timing: the generator's seed only changes on a tick, but the respawn positions are
+    // modulo / add logic on that seed. They are registered here (one clock after the seed
+    // moves), so the drift update below starts from flip-flops instead of from the seed through
+    // the modulo. The same is done for the "fully left of the border" tests further down. The
+    // next i_tick must therefore come at least 2 clocks after the previous one (a held-high
+    // i_tick is not supported); a game tick is ~60 Hz.
+    logic [COORD_WIDTH-1: 0] rnd_x  [STAR_COUNT];        // respawn x of element i
+    logic [COORD_WIDTH-1: 0] rnd_cy [CLOUD_COUNT];       // respawn y of cloud i
+    logic [COORD_WIDTH-1: 0] rnd_sy [STAR_COUNT];        // respawn y of star i
+
+    always_ff @(posedge i_clk) begin
+        for (int i = 0; i < STAR_COUNT; i++) begin
+            rnd_x[i]  <= rand_x(rnd_raw[23 -: 8], i);
+            rnd_sy[i] <= rand_y(rnd_raw[31 -: 8], i, T_SKY_ELEM_MIN_Y, T_STAR_MAX_Y - T_SKY_ELEM_MIN_Y);
+        end
+        for (int i = 0; i < CLOUD_COUNT; i++) begin
+            rnd_cy[i] <= rand_y(rnd_raw[31 -: 8], i, T_SKY_ELEM_MIN_Y, T_SKY_ELEM_MAX_Y - T_SKY_ELEM_MIN_Y);
+        end
+    end
 
     // ----------------------------------------------------------------- //
     // Moon cycle and render
@@ -219,20 +239,28 @@ module rd_sky #(
 
     assign cloud_dx = COORD_WIDTH'(i_speed >> CLOUD_SPEED_SHIFT);
 
+    // fully inside the hidden left border (registered, see the timing note above)
+    logic [CLOUD_COUNT-1: 0] cloud_gone;
+    always_ff @(posedge i_clk) begin
+        for (int i = 0; i < CLOUD_COUNT; i++)
+            cloud_gone[i] <= (cloud_x[i] + COORD_WIDTH'(CLOUD_W << FRACTIONAL_PART_WIDTH) <= BORDER_FX);
+    end
+
+    localparam CLOUD_X_SPACING = 512 / CLOUD_COUNT;
+    localparam CLOUD_Y_SPACING = (T_SKY_ELEM_MAX_Y - T_SKY_ELEM_MIN_Y) / CLOUD_COUNT;
+
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
             for (int i = 0; i < CLOUD_COUNT; i++) begin
-                cloud_x[i] <= COORD_WIDTH'(NO_RENDER_X_BORDERS + 60 + i * (512 / CLOUD_COUNT)) << FRACTIONAL_PART_WIDTH;
-                cloud_y[i] <= COORD_WIDTH'(T_SKY_ELEM_MIN_Y
-                                         + i * ((T_SKY_ELEM_MAX_Y - T_SKY_ELEM_MIN_Y) / CLOUD_COUNT)) << FRACTIONAL_PART_WIDTH;
+                cloud_x[i] <= COORD_WIDTH'(NO_RENDER_X_BORDERS + 60 + i * CLOUD_X_SPACING) << FRACTIONAL_PART_WIDTH;
+                cloud_y[i] <= COORD_WIDTH'(T_SKY_ELEM_MIN_Y + i * CLOUD_Y_SPACING) << FRACTIONAL_PART_WIDTH;
             end
         end else if (i_tick) begin
             for (int i = 0; i < CLOUD_COUNT; i++) begin
                 // fully inside the hidden left border: send it back to the right
-                if (cloud_x[i] + COORD_WIDTH'(CLOUD_W << FRACTIONAL_PART_WIDTH) <= BORDER_FX) begin
-                    cloud_x[i] <= rand_x(rnd_raw[23 -: 8], i);
-                    cloud_y[i] <= rand_y(rnd_raw[31 -: 8], i, T_SKY_ELEM_MIN_Y,
-                                         T_SKY_ELEM_MAX_Y - T_SKY_ELEM_MIN_Y);
+                if (cloud_gone[i]) begin
+                    cloud_x[i] <= rnd_x[i];
+                    cloud_y[i] <= rnd_cy[i];
                 end else begin
                     cloud_x[i] <= cloud_x[i] - cloud_dx;
                 end
@@ -278,6 +306,12 @@ module rd_sky #(
 
     assign star_dx = COORD_WIDTH'(i_speed >> STAR_SPEED_SHIFT);
 
+    logic [STAR_COUNT-1: 0] star_gone;
+    always_ff @(posedge i_clk) begin
+        for (int i = 0; i < STAR_COUNT; i++)
+            star_gone[i] <= (star_x[i] + COORD_WIDTH'(STAR_W << FRACTIONAL_PART_WIDTH) <= BORDER_FX);
+    end
+
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
             star_anim <= '0;
@@ -288,10 +322,9 @@ module rd_sky #(
         end else if (i_tick) begin
             star_anim <= star_anim + 1'b1;
             for (int i = 0; i < STAR_COUNT; i++) begin
-                if (star_x[i] + COORD_WIDTH'(STAR_W << FRACTIONAL_PART_WIDTH) <= BORDER_FX) begin
-                    star_x[i] <= rand_x(rnd_raw[23 -: 8], i);
-                    star_y[i] <= rand_y(rnd_raw[31 -: 8], i, T_SKY_ELEM_MIN_Y,
-                                        T_STAR_MAX_Y - T_SKY_ELEM_MIN_Y);
+                if (star_gone[i]) begin
+                    star_x[i] <= rnd_x[i];
+                    star_y[i] <= rnd_sy[i];
                 end else begin
                     star_x[i] <= star_x[i] - star_dx;
                 end

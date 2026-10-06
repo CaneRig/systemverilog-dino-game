@@ -161,7 +161,7 @@ def main() -> None:
         {"key": "cw", "label": "crop w", "kind": "int", "min": 1, "max": scr_w, "step": 1, "unit": "px"},
         {"key": "ch", "label": "crop h", "kind": "int", "min": 1, "max": scr_h, "step": 1, "unit": "px"},
     ]
-    period_var = {"key": "period", "label": "clocks per tick", "kind": "int", "min": 1, "max": 10_000_000,
+    period_var = {"key": "period", "label": "clocks per tick", "kind": "int", "min": 2, "max": 10_000_000,
                   "step": 10, "unit": "clocks (i_tick = 1 clock)"}
 
     cur_mod, cursor, scroll = 0, 0, 0

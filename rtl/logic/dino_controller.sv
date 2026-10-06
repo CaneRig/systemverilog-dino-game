@@ -86,7 +86,7 @@ module dino_controller
         case(current_state)
             DINO_RUN: begin
                     if(i_jump) begin // goto jump state & set initial jump velocity
-                        v_next = INTIAL_JUMP_VELOCITY - speed/10;
+                        v_next = INTIAL_JUMP_VELOCITY - (speed/8);
                         state_next = DINO_JUMP;
                     end
                     if(i_duck) begin // goto ducking state

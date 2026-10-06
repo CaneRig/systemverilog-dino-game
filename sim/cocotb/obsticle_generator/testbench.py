@@ -41,9 +41,14 @@ GATED = True
 INITIAL_SPEED = 5 * MANT
 MAX_SPEED = 13 * MANT
 ACCELERATION = 1
-PTERO_MIN_SPEED = (17 * MANT) // 2      # 8.5 px/tick
+PTERO_MIN_SPEED = 5 * MANT              # 5.0 px/tick
 
 RND_W = 16                     # random bits the RTL consumes per draw
+
+# The spawn decision and the gap are computed by a free-running pipeline (6 stages at most) from
+# registered state and i_speed, and read when i_tick arrives, so every tick has to come this many
+# clocks after the previous tick / the last speed change (the real game tick is ~60 Hz).
+PIPE_SETTLE = 8
 
 # texture_t encoding
 TEX_CACTUS_LARGE_1 = 4
@@ -79,7 +84,7 @@ def configure(dut):
     INITIAL_SPEED = sig_int(dut.dbg_initial_speed, "dbg_initial_speed")
     MAX_SPEED = sig_int(dut.dbg_max_speed, "dbg_max_speed")
     ACCELERATION = sig_int(dut.dbg_acceleration, "dbg_acceleration")
-    PTERO_MIN_SPEED = (17 * MANT) // 2
+    PTERO_MIN_SPEED = 5 * MANT
 
     assert TEXTURE_W > 0, (
         f"implausible renderer geometry: got RENDER_WIDTH={RENDER_W} with "
@@ -99,19 +104,23 @@ class ObsType:
     min_speed: int
 
 
-# The obstacle table of obsticle_generator, sorted by min_speed.
+# The obstacle table of obsticle_generator (the function tables at the top of the RTL), sorted
+# by min_speed. Heights / widths are in pixels. The three pterodactyls share width and height; they
+# differ in flight height: 40, 20 and (duck height + 2) = 30 px.
+LARGE_MIN_SPEED = 4 * MANT
+LARGE_X3_MIN_SPEED = MANT * 25 // 6
 TABLE = (
-    ObsType(TEX_CACTUS_SMALL_1, 17, 35, 0, 120, 0),
-    ObsType(TEX_CACTUS_SMALL_2, 34, 35, 0, 120, 0),
-    ObsType(TEX_CACTUS_LARGE_1, 25, 40, 0, 120, 0),
-    ObsType(TEX_CACTUS_LARGE_2, 50, 40, 0, 120, 0),
-    ObsType(TEX_CACTUS_LARGE_3, 75, 40, 0, 120, 0),
-    ObsType(TEX_PTERODACTYL, 46, 40, 40, 150, PTERO_MIN_SPEED),
-    ObsType(TEX_PTERODACTYL, 46, 40, 20, 150, PTERO_MIN_SPEED),
-    ObsType(TEX_PTERODACTYL, 46, 40, 10, 150, PTERO_MIN_SPEED),
+    ObsType(TEX_CACTUS_SMALL_1, 11, 19, 0, 100, 0),
+    ObsType(TEX_CACTUS_SMALL_2, 20, 19, 0, 100, 0),
+    ObsType(TEX_CACTUS_LARGE_1, 16, 22, 0, 100, LARGE_MIN_SPEED),
+    ObsType(TEX_CACTUS_LARGE_2, 30, 22, 0, 100, LARGE_MIN_SPEED),
+    ObsType(TEX_CACTUS_LARGE_3, 40, 22, 0, 100, LARGE_X3_MIN_SPEED),
+    ObsType(TEX_PTERODACTYL, 20, 23, 40, 150, PTERO_MIN_SPEED),
+    ObsType(TEX_PTERODACTYL, 20, 23, 20, 150, PTERO_MIN_SPEED),
+    ObsType(TEX_PTERODACTYL, 20, 23, 30, 150, PTERO_MIN_SPEED),
 )
 N_TYPES = len(TABLE)
-PTERO_IDS = tuple(i for i, t in enumerate(TABLE) if t.min_speed > 0)
+PTERO_IDS = tuple(i for i, t in enumerate(TABLE) if t.tex == TEX_PTERODACTYL)
 
 
 def w_fx(type_id: int) -> int:
@@ -375,10 +384,13 @@ async def setup(dut, *, seed: int = SEED):
 
 
 async def gtick(dut, speed: int = None):
-    """One game tick. Returns (pre-edge decision, post-edge state)."""
+    """One game tick, PIPE_SETTLE clocks after the speed was applied (and the previous tick).
+    Returns (pre-edge decision, post-edge state)."""
     await FallingEdge(dut.clk)
     if speed is not None:
         dut.speed.value = speed
+    await ClockCycles(dut.clk, PIPE_SETTLE)
+    await FallingEdge(dut.clk)
     dut.game_tick.value = 1
     await ReadOnly()
     decision = snap_decision(dut)
@@ -585,11 +597,13 @@ async def test_gap_and_type_formulas(dut):
 
 @cocotb.test(timeout_time=100, timeout_unit="us")
 async def test_speed_gating(dut):
-    """Pterodactyls are unlocked at 8.5 px/tick when SPEED_GATED_TYPES is set."""
+    """Large cacti unlock at 4.0 px/tick, the 3-wide one at 4.17, pterodactyls at 5.0 when
+    SPEED_GATED_TYPES is set."""
     await setup(dut)
     gated = GATED
-    for speed, exp_gated_max in ((0, 4), (PTERO_MIN_SPEED - 1, 4),
-                                 (PTERO_MIN_SPEED, N_TYPES - 1),
+    for speed, exp_gated_max in ((0, 1), (LARGE_MIN_SPEED - 1, 1), (LARGE_MIN_SPEED, 3),
+                                 (LARGE_X3_MIN_SPEED - 1, 3), (LARGE_X3_MIN_SPEED, 4),
+                                 (PTERO_MIN_SPEED - 1, 4), (PTERO_MIN_SPEED, N_TYPES - 1),
                                  (MAX_SPEED, N_TYPES - 1)):
         exp_max = exp_gated_max if gated else N_TYPES - 1
         dec, _ = await gtick(dut, speed)
@@ -680,29 +694,34 @@ async def test_zero_speed(dut):
         check("obs_type[0]", st.type[0], first_type, f"speed=0, tick {tick_no}")
 
 
-@cocotb.test(timeout_time=200, timeout_unit="us")
+@cocotb.test(timeout_time=300, timeout_unit="us")
 async def test_back_to_back_ticks(dut):
-    """i_tick held high every clock still produces one update per clock."""
+    """Ticks at the closest legal spacing (one every PIPE_SETTLE clocks, MAX_SPEED) keep
+    matching the reference model, including its random draws."""
     await setup(dut)
     ref = ObsGenRef(len(dut.obsticles_valid))
 
     await FallingEdge(dut.clk)
     dut.speed.value = MAX_SPEED
-    dut.game_tick.value = 1
-    for cycle in range(400):
+    await ClockCycles(dut.clk, PIPE_SETTLE)
+    for n in range(400):
+        await FallingEdge(dut.clk)
+        dut.game_tick.value = 1
         await ReadOnly()
         st = snap_state(dut)
         dec = snap_decision(dut)
-        ctx = f"cycle {cycle}, speed={MAX_SPEED}, seed={SEED}"
-        if cycle:
+        ctx = f"tick {n}, speed={MAX_SPEED}, seed={SEED}"
+        if n:
             check("obs_x", st.x, ref.x, ctx)
             check("obs_active", st.active, ref.active, ctx)
             check_outputs(st, ctx)
         exp = ref.step(MAX_SPEED, dec.rnd_type, dec.rnd_gap)
         check("spawn_now", bool(dec.spawn_now), exp.spawn, ctx)
         await FallingEdge(dut.clk)
+        dut.game_tick.value = 0
+        await ClockCycles(dut.clk, PIPE_SETTLE - 1)
     dut.game_tick.value = 0
-    dut._log.info("400 back-to-back ticks matched the reference model")
+    dut._log.info("400 ticks, %d clocks apart, matched the reference model", PIPE_SETTLE)
 
 
 @cocotb.test(timeout_time=200, timeout_unit="us")
@@ -755,7 +774,7 @@ async def test_slot_allocation(dut):
     dut._log.info("max simultaneous obstacles at 1 px/tick: %d", max_live)
 
 
-@cocotb.test(timeout_time=400, timeout_unit="us")
+@cocotb.test(timeout_time=3000, timeout_unit="us")
 async def test_type_distribution(dut):
     """Every obstacle type is reachable and no type dominates the RNG."""
     await setup(dut)

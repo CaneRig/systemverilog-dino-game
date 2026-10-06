@@ -46,7 +46,8 @@ import time
 from pathlib import Path
 
 import cocotb
-from cocotb.triggers import ClockCycles, FallingEdge
+import rdlib
+from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly
 
 from rdlib import (
     BORDER, CACTI_FRAME, CACTUS_BOX, CLOUD_W, CLOUDS, COLOR_NAMES, DINO_BOX, FG,
@@ -601,6 +602,21 @@ async def test_horizon_covers_visible_width_known_issue(dut):
     )
 
 
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_horizon_ground_is_visible(dut):
+    """The ground line (tex_ground, rows GROUND_Y .. GROUND_Y + 4 below the horizon tiles) shows up
+    in the output. Exposes an RTL bug while rd_horizon_generator sets o_trnsp to 1 for an opaque
+    ground pixel (`o_trnsp = '1`), which makes the ground invisible."""
+    if GUI:
+        return
+    await setup(dut)
+    drive(dut, hor_speed=0)
+    win = (BORDER, 21, 300, 7)                       # GROUND_Y = HORIZON_Y - GROUND_H - 3 = 22
+    img = await render(dut, "hor_out", win)
+    n = opaque_count(img)
+    assert n > 0, f"no opaque pixel in the ground rows {win[1]}..{win[1] + win[3] - 1} of {win[2]} columns"
+
+
 # --------------------------------------------------------------------------- #
 # rd_sky
 # --------------------------------------------------------------------------- #
@@ -775,6 +791,154 @@ async def test_sky_drift_invariants(dut):
         cx, cy, sx, sy = ncx, ncy, nsx, nsy
     dut._log.info("700 ticks ok; respawns: %s", wraps)
     assert wraps["cloud"] >= 3 and wraps["star"] >= 3, f"too few respawns to be meaningful: {wraps}"
+
+
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_sky_drift_matches_model(dut):
+    """Every cloud / star position, on every tick, equals a Python model with the same LCG: the
+    respawn x / y come from the generator state of the previous tick (the registered respawn values
+    and "gone" flags of rd_sky are never stale), at speeds that force many respawns."""
+    if GUI:
+        return
+    await setup(dut)
+    M = rdlib
+    seed = 0x5CA1AB1E
+    clouds, stars = M.sky_reset_elements()
+    cloud = [(x << FRAC, y << FRAC) for x, y in clouds]
+    star = [(x << FRAC, y << FRAC) for x, y in stars]
+    border = M.BORDER << FRAC
+    respawns = 0
+
+    def rand_y(r, idx, lo, rng):
+        return (lo + (r + idx * 53) % rng) << FRAC
+
+    def rand_x(r, idx):
+        return (M.SKY_SPAWN_X + (r + idx * 29) % M.SKY_SPAWN_JITTER) << FRAC
+
+    speeds = [SPEED_MAX, 1000, SPEED_MAX, 3 << FRAC]
+    for n in range(500):
+        speed = speeds[(n // 125) % len(speeds)]
+        drive(dut, sky_speed=speed)
+        rx, ry = (seed >> 16) & 0xFF, (seed >> 24) & 0xFF
+        for i, (x, y) in enumerate(cloud):
+            if ((x + (M.CLOUD_W << FRAC)) & M16) <= border:
+                cloud[i] = (rand_x(rx, i), rand_y(ry, i, M.SKY_CLOUD_Y[0], M.SKY_CLOUD_Y[1] - M.SKY_CLOUD_Y[0]))
+                respawns += 1
+            else:
+                cloud[i] = ((x - (speed >> 2)) & M16, y)
+        for i, (x, y) in enumerate(star):
+            if ((x + (M.STAR_W << FRAC)) & M16) <= border:
+                star[i] = (rand_x(rx, i), rand_y(ry, i, M.SKY_STAR_Y[0], M.SKY_STAR_Y[1] - M.SKY_STAR_Y[0]))
+                respawns += 1
+            else:
+                star[i] = ((x - (speed >> 4)) & M16, y)
+        seed = (seed * 1664525 + 1013904223) & 0xFFFFFFFF
+        await tick(dut, "sky_tick")
+        cx, cy, sx, sy = sky_elements(dut)
+        ctx = f"tick {n}, speed {speed}, seed {SEED}"
+        check("clouds", list(zip(cx, cy)), cloud, ctx)
+        check("stars", list(zip(sx, sy)), star, ctx)
+    assert respawns >= 8, f"only {respawns} respawns -- the test is vacuous"
+    dut._log.info("500 ticks, %d respawns, all positions match the model", respawns)
+
+
+# --------------------------------------------------------------------------- #
+# Clock / event synchronisation of the tick-driven renderers
+# --------------------------------------------------------------------------- #
+
+TICK_PROBES = {
+    # renderer: (tick port, state probe, drive that makes every tick change the state)
+    "rd_dino":              ("dino_tick", lambda d: val(d.dino_dbg_ticks, "dino_dbg_ticks"),
+                             {"dino_state": GAME_RUNNING, "dino_tex": TEX_DINO_RUN}),
+    "rd_obstacles":         ("obs_tick", lambda d: val(d.obs_dbg_ticks, "obs_dbg_ticks"), {}),
+    "rd_horizon_generator": ("hor_tick", lambda d: val(d.hor_dbg_x, "hor_dbg_x"), {"hor_speed": 3 << FRAC}),
+    "rd_sky":               ("sky_tick", lambda d: (val(d.sky_dbg_timer, "sky_dbg_timer"),
+                                                    val(d.sky_dbg_cloud_x, "sky_dbg_cloud_x")),
+                             {"sky_speed": 3 << FRAC}),
+}
+
+
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_tick_event_timing(dut):
+    """For every tick-driven renderer a one-clock i_tick changes the state at the very next clock
+    edge (not in the clock where it is raised, not later) exactly once, and nothing moves
+    without a tick."""
+    if GUI:
+        return
+    await setup(dut)
+    for name, (port, probe_fn, stim) in TICK_PROBES.items():
+        await reset(dut)
+        drive(dut, **stim)
+        sig = getattr(dut, port)
+        for k in range(6):
+            await ClockCycles(dut.clk, 3)
+            await FallingEdge(dut.clk)
+            before = probe_fn(dut)
+            sig.value = 1                      # raised at this falling edge, sampled at the next rising edge
+            await ReadOnly()
+            during = probe_fn(dut)
+            await FallingEdge(dut.clk)
+            sig.value = 0
+            after = probe_fn(dut)              # one clock edge later
+            await FallingEdge(dut.clk)
+            later = probe_fn(dut)
+            await ClockCycles(dut.clk, 3)
+            await FallingEdge(dut.clk)
+            idle = probe_fn(dut)
+            ctx = f"{name}, tick {k}, seed {SEED}"
+            assert during == before, f"{ctx}: state moved in the clock where i_tick was raised ({before} -> {during})"
+            assert after != before, f"{ctx}: state did not change on the first clock edge after i_tick ({before})"
+            assert later == after, f"{ctx}: state changed again without a tick ({after} -> {later})"
+            assert idle == after, f"{ctx}: state drifted while idle ({after} -> {idle})"
+    dut._log.info("tick -> state update is one clock, once, for %s", ", ".join(TICK_PROBES))
+
+
+async def pixel_with_tick(dut, out: str, tick_port: str, pt, win_tick: bool):
+    """Drive pixel `pt` and, when win_tick, raise the tick in the same clock; return the output
+    seen one clock later (the renderer's register stage)."""
+    await FallingEdge(dut.clk)
+    dut.px.value, dut.py.value = pt
+    if win_tick:
+        getattr(dut, tick_port).value = 1
+    await FallingEdge(dut.clk)
+    getattr(dut, tick_port).value = 0
+    return unpack(val(getattr(dut, out), out))
+
+
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_tick_vs_pixel_ordering(dut):
+    """A pixel driven in the same clock as i_tick is rendered from the state before the tick, the
+    pixel driven in the next clock from the state after it (sky; the horizon's ground never reaches
+    the output, see test_horizon_ground_is_visible): the tick and the pixel
+    pipeline are one register stage apart, no more."""
+    if GUI:
+        return
+    await setup(dut)
+    cases = (
+        # out port, tick port, drive, window where the picture visibly moves
+        ("sky_out", "sky_tick", {"sky_speed": 4 << FRAC}, (BORDER + 55, 40, 70, 35)),
+    )
+    for out, port, stim, win in cases:
+        await reset(dut)
+        drive(dut, **stim)
+        a = await render(dut, out, win)
+        await tick(dut, port)
+        b = await render(dut, out, win)
+        xs, ys, pts = grid(*win)
+        cand = [(pt, a[r][c], b[r][c]) for r, y in enumerate(ys) for c, x in enumerate(xs)
+                for pt in [(x, y)] if not same(a[r][c], b[r][c])]
+        assert cand, f"{out}: one tick changed nothing in {win} -- the test is vacuous"
+        for pt, old, new in cand[:6]:
+            await reset(dut)
+            drive(dut, **stim)
+            got_with_tick = await pixel_with_tick(dut, out, port, pt, True)
+            got_next = await pixel_with_tick(dut, out, port, pt, False)
+            ctx = f"{out} pixel {pt}, seed {SEED}"
+            assert same(got_with_tick, old), (
+                f"{ctx}: pixel driven with i_tick shows {fmt(got_with_tick)}, expected the pre-tick {fmt(old)}")
+            assert same(got_next, new), (
+                f"{ctx}: pixel driven one clock after i_tick shows {fmt(got_next)}, expected the post-tick {fmt(new)}")
+    dut._log.info("pixel/tick ordering ok for %s", ", ".join(c[0] for c in cases))
 
 
 # --------------------------------------------------------------------------- #
