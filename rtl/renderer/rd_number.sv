@@ -6,8 +6,7 @@ module rd_number #(
               screen_color              TARGET_COLOR    = SCREEN_COLOR_FG,
               logic[COORD_WIDTH-1: 0]   ANCHOR_X        = 1,
               logic[COORD_WIDTH-1: 0]   ANCHOR_Y        = 1,
-              logic[COORD_WIDTH-1: 0]   DIGIT_SPACING   = 11, // 9(width)+2(space)
-    localparam int                      INPUT_VALUE_W   = $clog2(INPUT_VALUE_MAX)
+              logic[COORD_WIDTH-1: 0]   DIGIT_SPACING   = 11 // 9(width)+2(space)
 ) (
     input                            i_clk,
     input                            i_rst,
@@ -22,6 +21,7 @@ module rd_number #(
     output logic                     o_valid
 );
 
+    localparam int INPUT_VALUE_W   = $clog2(INPUT_VALUE_MAX);
     localparam int DIGIT_WIDTH_PX = 9;
 
     initial begin

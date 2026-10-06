@@ -245,6 +245,6 @@ module dino_controller
     // ----------------------------------------------------------------- //
     // Setup audio
     // ----------------------------------------------------------------- //
-    assign o_au_jump = state != DINO_JUMP && state_next == DINO_JUMP && i_tick;
+    assign o_au_jump = current_state != DINO_JUMP && state_next == DINO_JUMP && i_tick;
 
 endmodule

@@ -46,6 +46,10 @@ NAMES = [f"{k}{f}" for k in KINDS for f in FREQS]
 SOUNDS = ("press", "hit", "reached", "pause")
 SOUND_SECONDS = {"press": 0.04, "hit": 0.15, "reached": 0.35, "pause": 0.1}   # as in sound_generator
 STEP_FRAC = 16                   # triangle slope precision
+FILTER_FRAC = 14                 # audio_band_filter coefficient fraction (gen_audio_filter.py --coef-frac)
+FILTER_LATENCY = 2               # clocks from flt_i_valid to flt_o_valid
+GAME_AUDIO_EXTRA = 1             # game_audio registers sound_generator's o_next / o_sample once
+FILTER_JSON = HERE.parents[2] / "model" / "filter.json"
 
 SIM_LIMIT_US = 400_000
 
@@ -96,6 +100,8 @@ def idle(dut) -> None:
     dut.play_hit.value = 0
     dut.play_reached.value = 0
     dut.play_pause.value = 0
+    dut.flt_i_valid.value = 0
+    dut.flt_i_sample.value = 0
 
 
 async def setup(dut, *, seed: int = SEED):
@@ -360,8 +366,9 @@ async def test_sound_generator_press(dut):
     got = await collect(dut, "sg_next", "sg_sample", n)
     active = [i for i, v in enumerate(got) if v != 0]
     expect = int(0.04 * FS)
-    assert active and abs(len(active) - expect) <= 10, (
-        f"{len(active)} non-zero samples, expected about {expect} (0.04 s at {FS} Hz)"
+    span = active[-1] - active[0] + 1 if active else 0
+    assert active and abs(span - expect) <= 10, (
+        f"the sound spans {span} samples (first to last non-zero), expected about {expect} (0.04 s at {FS} Hz)"
     )
     assert max(got) <= VOL and min(got) >= -VOL, f"range {min(got)}..{max(got)} exceeds +-{VOL}"
     assert all(v == 0 for v in got[expect + 20:]), "press sound did not stop"
@@ -369,9 +376,7 @@ async def test_sound_generator_press(dut):
 
 @cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
 async def test_sound_generator_pause(dut):
-    """The pause sound (play_pause) lasts about 0.1 s and then the output is silent.
-    (Exposes an RTL bug while the pause timer is started by i_play_press instead of
-    i_play_paused: no sound at all, since only play_pause is pulsed here.)"""
+    """The pause sound (play_pause) lasts about 0.1 s and then the output is silent."""
     if GUI:
         return
     await setup(dut)
@@ -380,8 +385,9 @@ async def test_sound_generator_pause(dut):
     got = await collect(dut, "sg_next", "sg_sample", n)
     expect = int(0.1 * FS)
     active = [i for i, v in enumerate(got) if v != 0]
-    assert active and abs(len(active) - expect) <= 20, (
-        f"{len(active)} non-zero samples after play_pause, expected about {expect} (0.1 s)"
+    span = active[-1] - active[0] + 1 if active else 0
+    assert active and abs(span - expect) <= 20, (
+        f"the sound spans {span} samples after play_pause (first to last non-zero), expected about {expect} (0.1 s)"
     )
     assert all(v == 0 for v in got[expect + 30:]), "pause sound did not stop"
 
@@ -407,6 +413,129 @@ async def test_game_audio_valid_and_sound(dut):
                 gaps.add(clk - t0)
             t0 = clk
     assert gaps == {CLOCKS_PER_SAMPLE}, f"o_valid spacing {sorted(gaps)}, expected {{{CLOCKS_PER_SAMPLE}}}"
+
+
+# --------------------------------------------------------------------------- #
+# Clock / latency of the audio chain
+# --------------------------------------------------------------------------- #
+
+def filter_coefs() -> list[int]:
+    spec = json.loads(FILTER_JSON.read_text())
+    assert int(spec["fs"]) == FS, f"filter.json is for {spec['fs']} Hz, AU_SAMPLE_RATE is {FS}"
+    return [round(c * (1 << FILTER_FRAC)) for c in spec["coefs"]]
+
+
+def filter_model(xs: list[int]) -> list[int]:
+    """What audio_band_filter outputs for each input sample (rounded, saturated)."""
+    c = filter_coefs()
+    out = []
+    for n in range(len(xs)):
+        acc = sum(c[k] * xs[n - k] for k in range(len(c)) if n - k >= 0)
+        out.append(max(-32768, min(32767, (acc + (1 << (FILTER_FRAC - 1))) >> FILTER_FRAC)))
+    return out
+
+
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_filter_latency_and_model(dut):
+    """audio_band_filter: o_valid is i_valid delayed by exactly FILTER_LATENCY clocks (also
+    with i_valid high on every clock and with random gaps), and every output equals the
+    model (full-scale random input, so saturation is exercised)."""
+    if GUI:
+        return
+    await setup(dut)
+    rnd = random.Random(SEED)
+    xs, valids = [], []
+    for clk in range(900):
+        # three phases: back-to-back, random gaps, sparse
+        p = 1.0 if clk < 300 else (0.5 if clk < 600 else 0.1)
+        v = rnd.random() < p
+        valids.append(v)
+        xs.append(rnd.choice((rnd.randint(-32768, 32767), 32767, -32768, 0)) if v else 0)
+    sent = [x for x, v in zip(xs, valids) if v]
+    exp_vals = filter_model(sent)
+
+    got_valid, got_samples = [], []
+    for clk in range(len(xs) + FILTER_LATENCY + 3):
+        v = valids[clk] if clk < len(xs) else False
+        dut.flt_i_valid.value = int(v)
+        dut.flt_i_sample.value = xs[clk] if clk < len(xs) else 0
+        await FallingEdge(dut.clk)
+        got_valid.append(bool(uval(dut.flt_o_valid, "flt_o_valid")))
+        got_samples.append(sval(dut.flt_o_sample, "flt_o_sample"))
+    dut.flt_i_valid.value = 0
+
+    # Input driven at one falling edge is captured at the next rising edge and sampled at the
+    # falling edge after it: o_valid of stage 2 shows up FILTER_LATENCY - 1 samples later.
+    shift = FILTER_LATENCY - 1
+    exp_valid = [False] * shift + valids + [False] * (len(got_valid) - len(valids) - shift)
+    exp_valid = exp_valid[:len(got_valid)]
+    if got_valid != exp_valid:
+        first = next(i for i, (a, b) in enumerate(zip(got_valid, exp_valid)) if a != b)
+        raise AssertionError(
+            f"o_valid is not i_valid delayed by {FILTER_LATENCY} clocks; first difference at clock {first} "
+            f"(got {got_valid[first]}, expected {exp_valid[first]}, seed {SEED})")
+    outs = [s for s, v in zip(got_samples, got_valid) if v]
+    assert len(outs) == len(exp_vals), f"{len(outs)} outputs for {len(exp_vals)} samples"
+    for i, (g, e) in enumerate(zip(outs, exp_vals)):
+        assert g == e, f"sample {i}: output {g}, model {e} (input history {sent[max(0, i - 3):i + 1]}, seed {SEED})"
+    dut._log.info("%d samples (300 clocks back-to-back) ok, latency %d clocks", len(sent), FILTER_LATENCY)
+
+
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_sound_generator_strobe_one_clock(dut):
+    """sound_generator's o_next is exactly one clock wide, the first one is seen
+    CLOCKS_PER_SAMPLE clocks after reset is released, then one every CLOCKS_PER_SAMPLE clocks."""
+    if GUI:
+        return
+    await setup(dut)
+    await FallingEdge(dut.clk)
+    dut.rst.value = 1
+    await ClockCycles(dut.clk, 2)
+    await FallingEdge(dut.clk)
+    dut.rst.value = 0                      # released at this falling edge: clock 0
+    levels = []
+    for _ in range(CLOCKS_PER_SAMPLE * 5 + 10):
+        await FallingEdge(dut.clk)         # clock 1, 2, ...
+        levels.append(uval(dut.sg_next, "sg_next"))
+    rises = [i + 1 for i, v in enumerate(levels) if v]
+    assert all(levels[r] == 0 for r in rises[:-1]), "o_next is wider than one clock"
+    assert len(rises) >= 5, f"only {len(rises)} o_next pulses in 5 sample periods"
+    assert rises[0] == CLOCKS_PER_SAMPLE, (
+        f"first o_next {rises[0]} clocks after reset release, expected {CLOCKS_PER_SAMPLE}"
+    )
+    assert {b - a for a, b in zip(rises, rises[1:])} == {CLOCKS_PER_SAMPLE}, f"pulse clocks {rises}"
+
+
+@cocotb.test(timeout_time=SIM_LIMIT_US, timeout_unit="us")
+async def test_game_audio_latency_and_filtering(dut):
+    """game_audio's o_valid is sound_generator's o_next delayed by GAME_AUDIO_EXTRA + FILTER_LATENCY
+    clocks (both start together from reset), and each o_sample is the model filter output of the
+    matching sound_generator sample."""
+    if GUI:
+        return
+    await setup(dut)
+    await reset(dut)
+    await play(dut, "reached", "hit")
+    nsamples = 300
+    sg_clk, ga_clk, sg_s, ga_s = [], [], [], []
+    for clk in range(CLOCKS_PER_SAMPLE * (nsamples + 3)):
+        await FallingEdge(dut.clk)
+        if uval(dut.sg_next, "sg_next"):
+            sg_clk.append(clk)
+            sg_s.append(sval(dut.sg_sample, "sg_sample"))
+        if uval(dut.ga_valid, "ga_valid"):
+            ga_clk.append(clk)
+            ga_s.append(sval(dut.ga_sample, "ga_sample"))
+    want = GAME_AUDIO_EXTRA + FILTER_LATENCY
+    lat = {b - a for a, b in zip(sg_clk, ga_clk)}
+    assert lat == {want}, f"game_audio latency from sound_generator's o_next: {sorted(lat)} clocks, expected {want}"
+    n = min(len(sg_s), len(ga_s))
+    exp = filter_model(sg_s[:n])
+    if ga_s[:n] != exp:
+        first = next(i for i, (a, b) in enumerate(zip(ga_s, exp)) if a != b)
+        raise AssertionError(f"filtered sample {first}: got {ga_s[first]}, model {exp[first]}")
+    assert max(abs(v) for v in sg_s) > 0, "no sound was generated -- vacuous"
+    dut._log.info("latency %d clocks, %d filtered samples match the model", want, n)
 
 
 # --------------------------------------------------------------------------- #

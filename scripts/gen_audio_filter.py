@@ -14,6 +14,11 @@ TEMPLATE = """\
 //  Samples: signed Q(AU_SAMPLE_WIDTH-AU_SAMPLE_FRACT_WIDTH).AU_SAMPLE_FRACT_WIDTH
 //  Coefficients: signed Q.{frac} (value = integer / 2**{frac}), 
 //  Quantisation error: {err:.2e}
+//
+//  Two pipeline stages (latency 2 clocks from i_valid to o_valid):
+//    1. delay line shift and all tap products, registered (prod)
+//    2. sum of the registered products, rounded and saturated, registered (o_sample)
+//  i_valid may be high on every clock; o_valid follows it two clocks later.
 // =============================================================================
 import dino_pkg::*;
 
@@ -33,11 +38,12 @@ module audio_band_filter #(
     localparam int TAPS        = {taps};
     localparam int COEF_WIDTH  = {coef_width};
     localparam int COEF_FRAC   = {frac};
-    localparam int ACC_WIDTH   = AU_SAMPLE_WIDTH + COEF_WIDTH + $clog2(TAPS);
+    localparam int PROD_WIDTH  = AU_SAMPLE_WIDTH + COEF_WIDTH;
+    localparam int ACC_WIDTH   = PROD_WIDTH + $clog2(TAPS);
 
     // The taps are only valid for the rate they were designed for.
     initial assert(SAMPLE_RATE == FILTER_RATE)
-            else $error(1, "audio_band_filter: SAMPLE_RATE (%0d Hz) differs from the filter's own rate (%0d Hz)", SAMPLE_RATE, FILTER_RATE);
+            else $error("audio_band_filter: SAMPLE_RATE (%0d Hz) differs from the filter's own rate (%0d Hz)", SAMPLE_RATE, FILTER_RATE);
 
     localparam logic signed [COEF_WIDTH-1:0] COEF [TAPS] = '{{
 {coefs}
@@ -50,27 +56,48 @@ module audio_band_filter #(
     // x_d[k] is the input sample k+1 samples ago.
     logic signed [AU_SAMPLE_WIDTH-1:0] x_d [TAPS-1];
 
+    // stage 1: registered products
+    logic signed [PROD_WIDTH-1:0] prod [TAPS];
+    logic                         valid_s1;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) begin
+            for (int k = 0; k < TAPS - 1; k++) x_d[k] <= '0;
+            for (int k = 0; k < TAPS; k++)     prod[k] <= '0;
+            valid_s1 <= 1'b0;
+        end else begin
+            valid_s1 <= i_valid;
+            if (i_valid) begin
+                x_d[0] <= i_sample;
+                for (int k = 1; k < TAPS - 1; k++) x_d[k] <= x_d[k-1];
+
+                prod[0] <= PROD_WIDTH'(i_sample) * PROD_WIDTH'(COEF[0]);
+                for (int k = 1; k < TAPS; k++) begin
+                    prod[k] <= PROD_WIDTH'(x_d[k-1]) * PROD_WIDTH'(COEF[k]);
+                end
+            end
+        end
+    end
+
+    // stage 2: sum, round, saturate
     logic signed [ACC_WIDTH-1:0] acc;
     logic signed [ACC_WIDTH-1:0] res;
 
     always_comb begin
-        acc = ACC_WIDTH'(i_sample) * ACC_WIDTH'(COEF[0]);
-        for (int k = 1; k < TAPS; k++) begin
-            acc += ACC_WIDTH'(x_d[k-1]) * ACC_WIDTH'(COEF[k]);
+        acc = '0;
+        for (int k = 0; k < TAPS; k++) begin
+            acc += ACC_WIDTH'(prod[k]);
         end
         res = (acc + ROUND) >>> COEF_FRAC;
     end
 
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
-            for (int k = 0; k < TAPS - 1; k++) x_d[k] <= '0;
             o_sample <= '0;
             o_valid  <= 1'b0;
         end else begin
-            o_valid <= i_valid;
-            if (i_valid) begin
-                x_d[0] <= i_sample;
-                for (int k = 1; k < TAPS - 1; k++) x_d[k] <= x_d[k-1];
+            o_valid <= valid_s1;
+            if (valid_s1) begin
                 o_sample <= (res > SAT_MAX) ? AU_SAMPLE_WIDTH'(SAT_MAX) :
                             (res < SAT_MIN) ? AU_SAMPLE_WIDTH'(SAT_MIN) :
                                               AU_SAMPLE_WIDTH'(res);

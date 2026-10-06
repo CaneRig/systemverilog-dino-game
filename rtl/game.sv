@@ -33,10 +33,10 @@ module game
         .i_play_press   (play_press),        
         .i_play_hit     (play_hit),    
         .i_play_reached (play_reached),
-        .i_play_pause   (play_pause)        
+        .i_play_pause   (play_pause),
         .o_valid        (o_sample_valid),    
         .o_sample       (o_sample)    
-    )
+    );
 
     
     // Score counter

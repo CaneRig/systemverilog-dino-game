@@ -123,7 +123,12 @@ module game_logic
     assign session_rst = i_rst | rst_signal;
     assign should_play = ~paused;
 
-    // For the renderer: the game tick (animation / scroll step) and the ground speed
+    // For the renderer: what to draw
+    assign o_dino_render = dino_render;
+    assign o_obsticles   = obsticle_renderers;
+    assign o_game_state  = game_state;
+
+    // ... the game tick (animation / scroll step) and the ground speed
     assign o_tick  = game_tick;
     assign o_speed = dino_speed;
 endmodule

@@ -22,6 +22,19 @@ module game_audio #(
     logic signed [AU_SAMPLE_WIDTH-1:0] raw_sample;
     logic                              raw_next;
 
+    logic signed [AU_SAMPLE_WIDTH-1:0] raw_sample_next;
+    logic                              raw_next_next;
+
+    always_ff @(posedge i_clk) begin
+        if(i_rst) begin
+            raw_sample <= '0;
+            raw_next <= '0;
+        end else begin
+            raw_next <= raw_next_next;
+            raw_sample <= raw_sample_next;
+        end
+    end
+
     sound_generator #(
         .TARGET_FS(SAMPLE_RATE)
     ) u_sound_gen (
@@ -33,8 +46,8 @@ module game_audio #(
         .i_play_reached (i_play_reached),
         .i_play_pause   (i_play_pause),
 
-        .o_sample       (raw_sample),
-        .o_next         (raw_next)
+        .o_sample       (raw_sample_next),
+        .o_next         (raw_next_next)
     );
 
     audio_band_filter #(

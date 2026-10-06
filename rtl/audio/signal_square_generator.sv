@@ -1,11 +1,5 @@
 import dino_pkg::*;
 
-// Square wave of ~FREQ Hz and amplitude +-VOLUME, one sample per `i_next` pulse
-// (TARGET_FS pulses per second). Exactly 50/50: the low and the high level last the same
-// whole number of samples, HALF_PERIOD = round(TARGET_FS / (2 * FREQ)), in every period. So the
-// real frequency is TARGET_FS / (2 * HALF_PERIOD) (e.g. 100.16 Hz for 100 Hz at 39062 Hz).
-// Starts low. Latency: 1 clock after `i_next`.
-
 module signal_square_generator #(
     parameter int TARGET_FS = AU_SAMPLE_RATE,
     parameter int FREQ      = 100,
@@ -37,7 +31,7 @@ module signal_square_generator #(
             high     <= 1'b0;
             o_sample <= '0;
         end else if (i_next) begin
-            o_sample <= high ? AU_SAMPLE_WIDTH'(VOLUME) : -AU_SAMPLE_WIDTH'(VOLUME);
+            o_sample <= high ? AU_SAMPLE_WIDTH'(VOLUME) : -(AU_SAMPLE_WIDTH'(VOLUME));
 
             if (counter == COUNTER_WIDTH'(HALF_PERIOD - 1)) begin
                 counter <= '0;

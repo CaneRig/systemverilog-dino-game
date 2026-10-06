@@ -28,7 +28,13 @@ module dut (
     output logic                              sg_next,
 
     output logic signed [AU_SAMPLE_WIDTH-1:0] ga_sample,
-    output logic                              ga_valid
+    output logic                              ga_valid,
+
+    // audio_band_filter on its own, driven directly by the testbench
+    input  logic                              flt_i_valid,
+    input  logic signed [AU_SAMPLE_WIDTH-1:0] flt_i_sample,
+    output logic                              flt_o_valid,
+    output logic signed [AU_SAMPLE_WIDTH-1:0] flt_o_sample
 );
     localparam int VOL = 1 << AU_SAMPLE_FRACT_WIDTH;
 
@@ -49,5 +55,11 @@ module dut (
         .i_clk(clk), .i_rst(rst),
         .i_play_press(play_press), .i_play_hit(play_hit), .i_play_reached(play_reached), .i_play_pause(play_pause),
         .o_valid(ga_valid), .o_sample(ga_sample)
+    );
+
+    audio_band_filter u_filter (
+        .i_clk(clk), .i_rst(rst),
+        .i_valid(flt_i_valid), .i_sample(flt_i_sample),
+        .o_valid(flt_o_valid), .o_sample(flt_o_sample)
     );
 endmodule

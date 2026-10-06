@@ -20,7 +20,7 @@ module gametick_generator
     logic tick;
     logic[TICK_COUNTER_WIDTH-1: 0] counter;
 
-    always_ff @( i_clk ) begin 
+    always_ff @( posedge i_clk ) begin 
         if(i_rst | tick) begin
             counter <= '0;
         end else begin

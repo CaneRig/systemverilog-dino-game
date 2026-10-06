@@ -14,7 +14,7 @@ module points_overlay#(
     input               i_clk,
     input               i_rst,
 
-    input screen_color[LAYER_COUNT-1: 0] i_color,
+    input logic [LAYER_COUNT-1: 0][$bits(screen_color)-1: 0] i_color,
 
     input logic       [LAYER_COUNT-1: 0] i_trnsp,
 
@@ -37,7 +37,7 @@ module points_overlay#(
             // the last (highest) opaque layer wins
             for (int i=0; i<LAYER_COUNT; i+=1) begin
                 if(i_valid[i] && !i_trnsp[i]) begin
-                    o_color <= i_color[i];
+                    o_color <= screen_color'(i_color[i]);
                     o_trnsp <= 1'b0;
                 end
             end

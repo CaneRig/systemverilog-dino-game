@@ -163,7 +163,7 @@ module game_renderer
     // ----------------------------------------------------------------- //
     // Join the layers (index 0 at the bottom, 5 on top)
     // ----------------------------------------------------------------- //
-    screen_color[LAYER_COUNT-1: 0] overlay_colors;
+    logic [LAYER_COUNT-1: 0][$bits(screen_color)-1: 0] overlay_colors;
     screen_color                   pixel_color;
     logic                          pixel_trnsp;
     logic                          pixel_valid;

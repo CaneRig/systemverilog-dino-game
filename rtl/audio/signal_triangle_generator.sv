@@ -1,11 +1,5 @@
 import dino_pkg::*;
 
-// Triangle wave of ~FREQ Hz and amplitude +-VOLUME, one sample per `i_next` pulse
-// (TARGET_FS pulses per second). Exactly symmetric: the falling and the rising slope last the
-// same whole number of samples, HALF_PERIOD = round(TARGET_FS / (2 * FREQ)), in every period, so the
-// real frequency is TARGET_FS / (2 * HALF_PERIOD) (the same as signal_square_generator's).
-// Starts at +VOLUME, reaches -VOLUME exactly at half a period and +VOLUME again at the end.
-// Latency: 1 clock after `i_next`.
 
 module signal_triangle_generator #(
     parameter int TARGET_FS = AU_SAMPLE_RATE,
@@ -22,8 +16,6 @@ module signal_triangle_generator #(
     localparam int HALF_PERIOD   = (TARGET_FS + FREQ) / (2 * FREQ);     // rounded, samples
     localparam int COUNTER_WIDTH = $clog2(HALF_PERIOD) > 0 ? $clog2(HALF_PERIOD) : 1;
 
-    // Slope: 2 * VOLUME over HALF_PERIOD samples, in Q.STEP_FRAC. The level is computed from the
-    // sample counter (not accumulated), so the rounding error does not grow along the slope.
     localparam int      STEP_FRAC = 16;
     localparam longint  STEP      = ((longint'(2 * VOLUME) << STEP_FRAC) + HALF_PERIOD / 2) / HALF_PERIOD;
 
