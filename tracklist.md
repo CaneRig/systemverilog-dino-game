@@ -9,9 +9,11 @@ Logic:
 - [x][x] total logic gameplay 
 
 Renderer:
-- [ ][ ] `background_generator` 
-- [ ][ ] `color_picker` 
-- [ ][ ] `number_renderer` 
-- [ ][ ] `screen_overlay` 
+- [x][x] `background_generator` 
+- [x][x] `color_picker` 
+- [x][x] `number_renderer` 
+- [x][x] `screen_overlay` 
 - [ ][ ] `vga_signal_generator`
 
+- Audio:
+- [x][x] `all`

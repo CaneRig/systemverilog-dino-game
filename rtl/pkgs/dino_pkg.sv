@@ -96,8 +96,8 @@ package dino_pkg;
     // -------------------------------------------------------------------------
     // Audio
     // -------------------------------------------------------------------------
-    localparam AU_SAMPLE_WIDTH          = 16
-    localparam AU_SAMPLE_FRACT_WIDTH    = 12
+    localparam AU_SAMPLE_WIDTH          = 16;
+    localparam AU_SAMPLE_FRACT_WIDTH    = 12;
     localparam AU_SAMPLE_RATE           = 39062;
 
 

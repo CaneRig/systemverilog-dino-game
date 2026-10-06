@@ -14,9 +14,10 @@ module game_audio #(
     input  logic i_play_press,
     input  logic i_play_hit,
     input  logic i_play_reached,
+    input  logic i_play_pause,
 
     output logic                              o_valid,
-    output logic signed [AU_SAMPLE_WIDTH-1:0] o_sample
+    output logic signed [AU_SAMPLE_WIDTH-1:0] o_sample 
 );
     logic signed [AU_SAMPLE_WIDTH-1:0] raw_sample;
     logic                              raw_next;
@@ -30,6 +31,7 @@ module game_audio #(
         .i_play_press   (i_play_press),
         .i_play_hit     (i_play_hit),
         .i_play_reached (i_play_reached),
+        .i_play_pause   (i_play_pause),
 
         .o_sample       (raw_sample),
         .o_next         (raw_next)

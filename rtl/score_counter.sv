@@ -8,7 +8,9 @@ module score_counter
     input game_state_t i_gamestate,
 
     output[SCORE_WIDTH-1: 0] o_score,
-    output[SCORE_WIDTH-1: 0] o_hiscore
+    output[SCORE_WIDTH-1: 0] o_hiscore,
+
+    output                  o_au_reached
 );
 
     logic[SCORE_WIDTH-1: 0] current_score;
@@ -67,5 +69,14 @@ module score_counter
             highest_score <= highest_score_next;
         end 
     end
+
+    // -------------------------------------------------------------------------
+    // Audio 
+    // -------------------------------------------------------------------------
+    logic[SCORE_WIDTH-1: 0] trimmed_score;
+
+    assign trimmed_score = current_score - (current_score / 100) * 100;
+
+    assign o_au_reached = trimmed_score == 0 && current_score != 0;
 
 endmodule

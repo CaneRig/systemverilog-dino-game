@@ -9,7 +9,7 @@ module sound_generator #(
     input i_play_press,
     input i_play_hit,
     input i_play_reached,
-    input i_play_paused,
+    input i_play_pause,
 
     output logic signed[AU_SAMPLE_WIDTH-1: 0]    o_sample,
     output logic                                 o_next
@@ -249,7 +249,7 @@ module sound_generator #(
             pa_active <= '0;
             pa_timer <= '0;
         end else begin
-            if(i_play_press) begin
+            if(i_play_pause) begin
                 pa_timer <= '0;
                 pa_active <= '1;
             end else if(pa_active) begin

@@ -21,7 +21,10 @@ module game_state_controller
 
     output game_state_t o_state,
     output logic        o_paused,
-    output logic        o_session_rst // 1-cycle pulse: clear score/obstacles
+    output logic        o_session_rst, // 1-cycle pulse: clear score/obstacles
+
+    output o_au_hit,
+    output o_au_pause
 );
 
     // ----------------------------------------------------------------- //
@@ -49,44 +52,44 @@ module game_state_controller
     // ----------------------------------------------------------------- //
     // FSM
     // ----------------------------------------------------------------- //
-    game_state_t state_q, state_d;
-    logic        session_rst_q, session_rst_d;
+    game_state_t state, state_next;
+    logic        session_rst, session_rst_next;
 
     always_comb begin
-        state_d       = state_q;
-        session_rst_d = 1'b0;   // default low: gives a 1-cycle pulse
+        state_next       = state;
+        session_rst_next = 1'b0;   // default low: gives a 1-cycle pulse
 
-        case (state_q)
+        case (state)
             GAME_IDLE: begin
                 if (jump_evt | duck_evt | pause_evt) begin
-                    state_d = GAME_RUNNING;
+                    state_next = GAME_RUNNING;
                 end
             end
 
             GAME_RUNNING: begin
                 if (pause_evt) begin
-                    state_d = GAME_PAUSED;
+                    state_next = GAME_PAUSED;
                 end
                 if (i_gameover) begin   // collision wins over pause
-                    state_d = GAME_GAMEOVER;
+                    state_next = GAME_GAMEOVER;
                 end
             end
 
             GAME_PAUSED: begin
                 if (pause_evt) begin
-                    state_d = GAME_RUNNING;
+                    state_next = GAME_RUNNING;
                 end
             end
 
             GAME_GAMEOVER: begin
                 if (jump_evt | duck_evt) begin
-                    state_d       = GAME_RUNNING;
-                    session_rst_d = 1'b1;
+                    state_next       = GAME_RUNNING;
+                    session_rst_next = 1'b1;
                 end
             end
 
             default: begin
-                state_d = GAME_IDLE;
+                state_next = GAME_IDLE;
             end
         endcase
     end
@@ -96,19 +99,21 @@ module game_state_controller
     // ----------------------------------------------------------------- //
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
-            state_q       <= GAME_IDLE;
-            session_rst_q <= 1'b0;
+            state       <= GAME_IDLE;
+            session_rst <= 1'b0;
         end else begin
-            state_q       <= state_d;
-            session_rst_q <= session_rst_d;
+            state       <= state_next;
+            session_rst <= session_rst_next;
         end
     end
 
     // ----------------------------------------------------------------- //
     // Outputs
     // ----------------------------------------------------------------- //
-    assign o_state       = state_q;
-    assign o_paused      = (state_q == GAME_PAUSED);
-    assign o_session_rst = session_rst_q;
+    assign o_state       = state;
+    assign o_paused      = (state == GAME_PAUSED);
+    assign o_session_rst = session_rst;
 
+    assign o_au_hit      = state == GAME_RUNNING && state_next == GAME_GAMEOVER;
+    assign o_au_pause    = state != GAME_PAUSED && state_next == GAME_PAUSED;
 endmodule

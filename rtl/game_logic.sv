@@ -14,7 +14,11 @@ module game_logic
     output[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] o_obsticles,
     output game_state_t o_game_state,
     output o_tick,
-    output[SPEED_WIDTH-1: 0] o_speed
+    output[SPEED_WIDTH-1: 0] o_speed,
+    
+    output o_au_jump,
+    output o_au_hit,
+    output o_au_pause
 );
     logic           should_play;
     logic           session_rst;
@@ -52,7 +56,8 @@ module game_logic
         .o_ypos     (dino_y),
         .o_speed    (dino_speed),
         .o_collision(dino_collision),
-        .o_render   (dino_render)
+        .o_render   (dino_render),
+        .o_au_jump  (o_au_jump)
     );
 
     // ----------------------------------------------------------------- //
@@ -108,7 +113,10 @@ module game_logic
 
         .o_state        (game_state),
         .o_session_rst  (rst_signal),
-        .o_paused       (paused)
+        .o_paused       (paused),
+
+        .o_au_hit       (o_au_hit),
+        .o_au_pause     (o_au_pause)
     );
 
     // Assign

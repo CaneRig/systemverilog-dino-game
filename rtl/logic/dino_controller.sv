@@ -8,6 +8,7 @@ module dino_controller
     input i_duck,
     input i_tick, // Game tick
 
+    output o_au_jump,
     output logic[COORD_WIDTH-1: 0]    o_ypos,
     output logic[SPEED_WIDTH-1: 0]    o_speed,
     output logic[COLLIDER_WIDTH-1:0]  o_collision,
@@ -240,5 +241,10 @@ module dino_controller
 
         o_render = output_renderer;
     end
+
+    // ----------------------------------------------------------------- //
+    // Setup audio
+    // ----------------------------------------------------------------- //
+    assign o_au_jump = state != DINO_JUMP && state_next == DINO_JUMP && i_tick;
 
 endmodule

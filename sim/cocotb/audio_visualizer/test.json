@@ -1,0 +1,11 @@
+{
+  "description": "Square / triangle generators (64, 512, 777 Hz), sound_generator and game_audio, with a pygame player",
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv",
+    "rtl/audio/signal_square_generator.sv",
+    "rtl/audio/signal_triangle_generator.sv",
+    "rtl/audio/sound_generator.sv",
+    "rtl/audio/audio_band_filter.sv",
+    "rtl/game_audio.sv"
+  ]
+}
