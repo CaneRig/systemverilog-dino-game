@@ -595,6 +595,40 @@ async def _reset_none(dut):
     return None
 
 
+SKY_PHASE_OPTS = [[n, i] for i, n in enumerate(PHASE_NAMES)]
+
+
+def sky_ticks_to(phase: int, level: int) -> int:
+    """Ticks from reset until the sky is in `phase` (at `level` for DUSK / DAWN;
+    DAY is level 0 and NIGHT is full night, so the level is ignored there)."""
+    if phase == PH_DUSK:
+        level = min(max(level, 0), LEVEL_MAX - 1)
+    elif phase == PH_DAWN:
+        level = min(max(level, 1), LEVEL_MAX - 1)
+    m, n = SkyModel(), 0
+    while not (m.phase == phase and (phase in (PH_DAY, PH_NIGHT) or m.level == level)):
+        m.tick()
+        n += 1
+        assert n < 100_000, "sky model never reaches the requested point"
+    return n
+
+
+async def _prepare_sky(dut, v, totals, apply):
+    """Move rd_sky to the chosen phase / night level: reset, then fast-forward
+    with ticks. Only when the choice changed (or after a reset), so the cycle
+    keeps running between frames."""
+    key = (v["phase"], v["level"])
+    if totals.get("sky_set") == key:
+        return
+    await reset(dut)
+    totals.clear()
+    apply(dut, v)
+    n = sky_ticks_to(*key)
+    if n:
+        await tick(dut, "sky_tick", n)
+    totals["sky_set"] = key
+
+
 _obs_defaults = {}
 for _i in range(OBST_COUNT):
     _obs_defaults[_i] = ([TEX_CACTUS_LARGE_1, 170, 10] if _i == 0 else
@@ -652,8 +686,11 @@ MODULES = [
     },
     {
         "name": "rd_sky", "out": "sky_out", "tick": "sky_tick", "step": 4,
-        "vars": [_int("speed", "speed", 0, SPEED_MAX, 16, 3 << FRAC, "/64 px/tick")],
+        "vars": [_int("speed", "speed", 0, SPEED_MAX, 16, 3 << FRAC, "/64 px/tick"),
+                 _enum("phase", "start phase", SKY_PHASE_OPTS, PH_DAY),
+                 _int("level", "night level", 0, LEVEL_MAX, 1, 0, "/255 (dusk/dawn)")],
         "apply": lambda dut, v: drive(dut, sky_speed=v["speed"]),
+        "prepare": _prepare_sky,
         "window": lambda v: (BORDER, 30, SCREEN_WIDTH - BORDER, 180),
         "debug": _debug_sky, "reset_check": _reset_sky,
         "night_level": "sky_level",
@@ -687,5 +724,5 @@ def module(name: str) -> dict:
 def public_spec() -> list[dict]:
     """The table without its functions, as sent to the viewer."""
     return [{k: v for k, v in m.items()
-             if k in ("name", "vars", "step", "night_level") or k == "tick"}
+             if k in ("name", "vars", "step", "night_level", "tick")}
             | {"has_tick": m["tick"] is not None} for m in MODULES]

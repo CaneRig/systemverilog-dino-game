@@ -1067,6 +1067,8 @@ async def gui_frame(dut, req: dict, totals: dict, link) -> None:
         await reset(dut)
         totals.clear()
     m["apply"](dut, req["vars"])
+    if "prepare" in m:
+        await m["prepare"](dut, req["vars"], totals, m["apply"])
     await ClockCycles(dut.clk, 2)
 
     cx, cy, cw, ch = clamp_crop(req.get("crop") or DEFAULT_CROP[m["name"]])

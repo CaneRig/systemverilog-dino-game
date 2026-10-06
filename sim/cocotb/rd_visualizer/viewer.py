@@ -152,7 +152,8 @@ def main() -> None:
 
     # per renderer: its own variables, plus the common ones (crop, tick period)
     values = [{v["key"]: v["value"] for v in m["vars"]} for m in mods]
-    common = [{"period": frame_clocks, "cx": m["crop"][0], "cy": m["crop"][1],
+    # default clocks per tick = one frame of the initial crop (w * h clocks)
+    common = [{"period": m["crop"][2] * m["crop"][3], "cx": m["crop"][0], "cy": m["crop"][1],
                "cw": m["crop"][2], "ch": m["crop"][3]} for m in mods]
     crop_vars = [
         {"key": "cx", "label": "crop x", "kind": "int", "min": 0, "max": scr_w - 1, "step": 1, "unit": "px"},

@@ -11,8 +11,9 @@
 //   4 rd_score
 //   5 rd_overlay             GAME OVER / PAUSED banner
 // =============================================================================
+import dino_pkg::*;
+
 module game_renderer
-    import dino_pkg::*;
 (
     input i_clk,
     input i_rst,
@@ -23,8 +24,8 @@ module game_renderer
 
     input [RENDER_WIDTH-1: 0]                     i_dino,
     input [OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0]i_obsticles,
-    input [15: 0]                                 i_score,
-    input [15: 0]                                 i_hiscore,
+    input [SCORE_WIDTH-1: 0]                      i_score,
+    input [SCORE_WIDTH-1: 0]                      i_hiscore,
 
     output[COLOR_DEPTH-1: 0] o_r,
     output[COLOR_DEPTH-1: 0] o_g,

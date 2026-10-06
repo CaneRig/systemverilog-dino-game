@@ -21,13 +21,12 @@ module game
     assign grst = i_rst | ((i_jump | i_duck) & (game_state == GAME_GAMEOVER));
 
     // Score counter
-    logic[15: 0] score;
-    logic[15: 0] hiscore;
+    logic[SCORE_WIDTH-1: 0] score;
+    logic[SCORE_WIDTH-1: 0] hiscore;
 
     score_counter u_score(
         .i_clk(i_clk),
         .i_rst(grst),
-        .i_hrst(i_rst),
         .i_gamestate(game_state),
 
         .o_score(score),
