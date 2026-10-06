@@ -131,7 +131,8 @@ package dino_pkg;
     localparam dimention_t DIM_DINO_DUCK     = '{width: 50 * MANTISSA, height: 28 * MANTISSA};
 
     /// Screen settings
-    localparam SCREEN_WIDTH       =  512 + NO_RENDER_X_BORDERS;
+    localparam SCREEN_WIDTH_PURE  =  512;
+    localparam SCREEN_WIDTH       =  SCREEN_WIDTH_PURE + NO_RENDER_X_BORDERS;
     localparam SCREEN_HEIGH       =  256;
 
     localparam SCREEN_COORD_WIDTH = $clog2(SCREEN_WIDTH) + 1; // +1 for safity reasons

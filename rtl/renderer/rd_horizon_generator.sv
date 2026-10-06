@@ -31,13 +31,13 @@ module rd_horizon_generator(
 
     localparam int TEXTURE_COUNT  = (SCREEN_WIDTH - NO_RENDER_X_BORDERS) / HORIZON_WIDTH + 1;
     localparam logic[COORD_WIDTH-1: 0] SAFE_BORDER_COORD = NO_RENDER_X_BORDERS_COORD / 4;
-    localparam logic[COORD_WIDTH-1: 0] HORIZONTAL_SHIFT = SCREEN_WIDTH * MANTISSA - SAFE_BORDER_COORD;
+    localparam logic[COORD_WIDTH-1: 0] HORIZONTAL_SHIFT = (SCREEN_WIDTH_PURE + HORIZON_WIDTH) * MANTISSA;
     localparam logic[COORD_WIDTH-1: 0] HORIZON_Y_FX      = COORD_WIDTH'(HORIZON_Y) << FRACTIONAL_PART_WIDTH;
     localparam int VARIATION_WIDTH = $clog2(4);
     localparam int VARIATION_COUNT = 1 << VARIATION_WIDTH; // = 4
 
     // Probability shift: P(flat) = 1 - 2**-FLAT_BIAS_EXTRA_BITS
-    localparam int FLAT_BIAS_EXTRA_BITS = 2;
+    localparam int FLAT_BIAS_EXTRA_BITS = 1;
     localparam int VARIATION_RAW_WIDTH  = VARIATION_WIDTH + FLAT_BIAS_EXTRA_BITS;
 
     // ----------------------------------------------------------------- //
@@ -112,7 +112,11 @@ module rd_horizon_generator(
 
     // likely flat is than any single bump.
     function automatic logic[VARIATION_WIDTH-1: 0] rnd_mapping(input logic[VARIATION_RAW_WIDTH-1: 0] rnd_raw);
-        rnd_mapping = (rnd_raw < VARIATION_RAW_WIDTH'(VARIATION_COUNT)) ? rnd_raw[VARIATION_WIDTH-1: 0] : '0;
+        case (rnd_raw)
+            VARIATION_RAW_WIDTH'(1): rnd_mapping = VARIATION_WIDTH'(1);
+            VARIATION_RAW_WIDTH'(2): rnd_mapping = VARIATION_WIDTH'(2);
+            default:                     rnd_mapping = '0;
+        endcase
     endfunction
 
     TEX_ANIM_HORIZON tex_ids [TEXTURE_COUNT];
@@ -124,7 +128,7 @@ module rd_horizon_generator(
     ) u_rng_variation (
         .i_clk   (i_clk),
         .i_rst   (i_rst),
-        .i_next  (1'b1),
+        .i_next  (|wrapped),
         .o_value (rnd_raw)
     );
 
