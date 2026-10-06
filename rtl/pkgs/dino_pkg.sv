@@ -58,7 +58,8 @@ package dino_pkg;
     localparam DECOR_COUNT       = 5;
     localparam COLLIDER_WIDTH    = COORD_WIDTH*4;
 
-    localparam SCORE_WIDTH = $clog2(10000);
+    localparam SCORE_WIDTH          = $clog2(10000);
+    localparam TICKS_PER_SCORE      = 23;
 
     // Smooth day/night blend level: 0 = full day, max = full night.
     localparam NIGHT_LEVEL_WIDTH = 8;
@@ -91,6 +92,14 @@ package dino_pkg;
         logic[COORD_WIDTH-1: 0] width;
         logic[COORD_WIDTH-1: 0] height;
     } dimention_t;
+
+    // -------------------------------------------------------------------------
+    // Audio
+    // -------------------------------------------------------------------------
+    localparam AU_SAMPLE_WIDTH          = 16
+    localparam AU_SAMPLE_FRACT_WIDTH    = 12
+    localparam AU_SAMPLE_RATE           = 39062;
+
 
     // -------------------------------------------------------------------------
     // Game constants
