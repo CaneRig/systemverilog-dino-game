@@ -1,0 +1,11 @@
+{
+  "description": "PS/2 chain: byte receiver (frames, errors, resync, glitch filter, clock-derived timing) and key parser (both scan code sets, every row of the scan code tables, key bindings)",
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv",
+    "rtl/util/sync_debouncer.sv",
+    "rtl/peripherals/ps2_keyboard_driver.sv",
+    "rtl/peripherals/ps2_keyboard.sv"
+  ],
+  "parameters": { "CLOCK_FREQ": 10000000 },
+  "env": { "CLOCK_FREQ": "10000000" }
+}

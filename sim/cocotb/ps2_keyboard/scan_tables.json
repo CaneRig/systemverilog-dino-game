@@ -1,0 +1,4291 @@
+{
+ "set1": [
+  {
+   "key": "3",
+   "code": [
+    4
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "7",
+   "code": [
+    8
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "-",
+   "code": [
+    12
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "q",
+   "code": [
+    16
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "t",
+   "code": [
+    20
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "o",
+   "code": [
+    24
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "enter",
+   "code": [
+    28
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "d",
+   "code": [
+    32
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "j",
+   "code": [
+    36
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "' (single quote)",
+   "code": [
+    40
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "z",
+   "code": [
+    44
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "b",
+   "code": [
+    48
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": ".",
+   "code": [
+    52
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "left alt",
+   "code": [
+    56
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f2",
+   "code": [
+    60
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f6",
+   "code": [
+    64
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f10",
+   "code": [
+    68
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 8",
+   "code": [
+    72
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 5",
+   "code": [
+    76
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 2",
+   "code": [
+    80
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f12",
+   "code": [
+    88
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "3",
+   "code": [
+    132
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "7",
+   "code": [
+    136
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "-",
+   "code": [
+    140
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "q",
+   "code": [
+    144
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "t",
+   "code": [
+    148
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "o",
+   "code": [
+    152
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "enter",
+   "code": [
+    156
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "d",
+   "code": [
+    160
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "j",
+   "code": [
+    164
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "' (single quote)",
+   "code": [
+    168
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "z",
+   "code": [
+    172
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "b",
+   "code": [
+    176
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": ".",
+   "code": [
+    180
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "left alt",
+   "code": [
+    184
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f2",
+   "code": [
+    188
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f6",
+   "code": [
+    192
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f10",
+   "code": [
+    196
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 8",
+   "code": [
+    200
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 5",
+   "code": [
+    204
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 2",
+   "code": [
+    208
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f12",
+   "code": [
+    216
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) previous track",
+   "code": [
+    224,
+    16
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) enter",
+   "code": [
+    224,
+    28
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) mute",
+   "code": [
+    224,
+    32
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) stop",
+   "code": [
+    224,
+    36
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) volume up",
+   "code": [
+    224,
+    48
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "right alt (or altgr)",
+   "code": [
+    224,
+    56
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "cursor up",
+   "code": [
+    224,
+    72
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "cursor down",
+   "code": [
+    224,
+    80
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "right gui",
+   "code": [
+    224,
+    92
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www stop",
+   "code": [
+    224,
+    104
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) email",
+   "code": [
+    224,
+    108
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) previous track",
+   "code": [
+    224,
+    144
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) enter",
+   "code": [
+    224,
+    156
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) mute",
+   "code": [
+    224,
+    160
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) stop",
+   "code": [
+    224,
+    164
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) volume up",
+   "code": [
+    224,
+    176
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "right alt (or altgr)",
+   "code": [
+    224,
+    184
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "cursor up",
+   "code": [
+    224,
+    200
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "cursor down",
+   "code": [
+    224,
+    208
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "right gui",
+   "code": [
+    224,
+    220
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www stop",
+   "code": [
+    224,
+    232
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) email",
+   "code": [
+    224,
+    236
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "escape",
+   "code": [
+    1
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "4",
+   "code": [
+    5
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "8",
+   "code": [
+    9
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "=",
+   "code": [
+    13
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "w",
+   "code": [
+    17
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "y",
+   "code": [
+    21
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "p",
+   "code": [
+    25
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "left control",
+   "code": [
+    29
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f",
+   "code": [
+    33
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "k",
+   "code": [
+    37
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "` (back tick)",
+   "code": [
+    41
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "x",
+   "code": [
+    45
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "n",
+   "code": [
+    49
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "/",
+   "code": [
+    53
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "space",
+   "code": [
+    57
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f3",
+   "code": [
+    61
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f7",
+   "code": [
+    65
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "numberlock",
+   "code": [
+    69
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 9",
+   "code": [
+    73
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 6",
+   "code": [
+    77
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 3",
+   "code": [
+    81
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "escape",
+   "code": [
+    129
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "4",
+   "code": [
+    133
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "8",
+   "code": [
+    137
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "=",
+   "code": [
+    141
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "w",
+   "code": [
+    145
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "y",
+   "code": [
+    149
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "p",
+   "code": [
+    153
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "left control",
+   "code": [
+    157
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f",
+   "code": [
+    161
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "k",
+   "code": [
+    165
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "` (back tick)",
+   "code": [
+    169
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "x",
+   "code": [
+    173
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "n",
+   "code": [
+    177
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "/",
+   "code": [
+    181
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "space",
+   "code": [
+    185
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f3",
+   "code": [
+    189
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f7",
+   "code": [
+    193
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "numberlock",
+   "code": [
+    197
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 9",
+   "code": [
+    201
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 6",
+   "code": [
+    205
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 3",
+   "code": [
+    209
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) next track",
+   "code": [
+    224,
+    25
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "right control",
+   "code": [
+    224,
+    29
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) calculator",
+   "code": [
+    224,
+    33
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) /",
+   "code": [
+    224,
+    53
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "page up",
+   "code": [
+    224,
+    73
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "cursor right",
+   "code": [
+    224,
+    77
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "page down",
+   "code": [
+    224,
+    81
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "\"apps\"",
+   "code": [
+    224,
+    93
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www search",
+   "code": [
+    224,
+    101
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www forward",
+   "code": [
+    224,
+    105
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) media select",
+   "code": [
+    224,
+    109
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) next track",
+   "code": [
+    224,
+    153
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "right control",
+   "code": [
+    224,
+    157
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) calculator",
+   "code": [
+    224,
+    161
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) /",
+   "code": [
+    224,
+    181
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "page up",
+   "code": [
+    224,
+    201
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "cursor right",
+   "code": [
+    224,
+    205
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "page down",
+   "code": [
+    224,
+    209
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "\"apps\"",
+   "code": [
+    224,
+    221
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www search",
+   "code": [
+    224,
+    229
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www forward",
+   "code": [
+    224,
+    233
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) media select",
+   "code": [
+    224,
+    237
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "pause",
+   "code": [
+    225,
+    29,
+    69,
+    225,
+    157,
+    197
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "1",
+   "code": [
+    2
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "5",
+   "code": [
+    6
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "9",
+   "code": [
+    10
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "backspace",
+   "code": [
+    14
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "e",
+   "code": [
+    18
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "u",
+   "code": [
+    22
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "[",
+   "code": [
+    26
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "a",
+   "code": [
+    30
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "g",
+   "code": [
+    34
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "l",
+   "code": [
+    38
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "left shift",
+   "code": [
+    42
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "c",
+   "code": [
+    46
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "m",
+   "code": [
+    50
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "right shift",
+   "code": [
+    54
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "capslock",
+   "code": [
+    58
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f4",
+   "code": [
+    62
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f8",
+   "code": [
+    66
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "scrolllock",
+   "code": [
+    70
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) -",
+   "code": [
+    74
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) +",
+   "code": [
+    78
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 0",
+   "code": [
+    82
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "1",
+   "code": [
+    130
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "5",
+   "code": [
+    134
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "9",
+   "code": [
+    138
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "backspace",
+   "code": [
+    142
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "e",
+   "code": [
+    146
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "u",
+   "code": [
+    150
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "[",
+   "code": [
+    154
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "a",
+   "code": [
+    158
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "g",
+   "code": [
+    162
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "l",
+   "code": [
+    166
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "left shift",
+   "code": [
+    170
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "c",
+   "code": [
+    174
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "m",
+   "code": [
+    178
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "right shift",
+   "code": [
+    182
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "capslock",
+   "code": [
+    186
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f4",
+   "code": [
+    190
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f8",
+   "code": [
+    194
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "scrolllock",
+   "code": [
+    198
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) -",
+   "code": [
+    202
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) +",
+   "code": [
+    206
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 0",
+   "code": [
+    210
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) play",
+   "code": [
+    224,
+    34
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) volume down",
+   "code": [
+    224,
+    46
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www home",
+   "code": [
+    224,
+    50
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "insert",
+   "code": [
+    224,
+    82
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(acpi) power",
+   "code": [
+    224,
+    94
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www favorites",
+   "code": [
+    224,
+    102
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www back",
+   "code": [
+    224,
+    106
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) play",
+   "code": [
+    224,
+    162
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) volume down",
+   "code": [
+    224,
+    174
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www home",
+   "code": [
+    224,
+    178
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "insert",
+   "code": [
+    224,
+    210
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(acpi) power",
+   "code": [
+    224,
+    222
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www favorites",
+   "code": [
+    224,
+    230
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www back",
+   "code": [
+    224,
+    234
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "2",
+   "code": [
+    3
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "6",
+   "code": [
+    7
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "0 (zero)",
+   "code": [
+    11
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "tab",
+   "code": [
+    15
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "r",
+   "code": [
+    19
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "i",
+   "code": [
+    23
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "]",
+   "code": [
+    27
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "s",
+   "code": [
+    31
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "h",
+   "code": [
+    35
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": ";",
+   "code": [
+    39
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "\\",
+   "code": [
+    43
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "v",
+   "code": [
+    47
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": ",",
+   "code": [
+    51
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) *",
+   "code": [
+    55
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f1",
+   "code": [
+    59
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f5",
+   "code": [
+    63
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f9",
+   "code": [
+    67
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 7",
+   "code": [
+    71
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 4",
+   "code": [
+    75
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 1",
+   "code": [
+    79
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) .",
+   "code": [
+    83
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f11",
+   "code": [
+    87
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "2",
+   "code": [
+    131
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "6",
+   "code": [
+    135
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "0 (zero)",
+   "code": [
+    139
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "tab",
+   "code": [
+    143
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "r",
+   "code": [
+    147
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "i",
+   "code": [
+    151
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "]",
+   "code": [
+    155
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "s",
+   "code": [
+    159
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "h",
+   "code": [
+    163
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": ";",
+   "code": [
+    167
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "\\",
+   "code": [
+    171
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "v",
+   "code": [
+    175
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": ",",
+   "code": [
+    179
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) *",
+   "code": [
+    183
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f1",
+   "code": [
+    187
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f5",
+   "code": [
+    191
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f9",
+   "code": [
+    195
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 7",
+   "code": [
+    199
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 4",
+   "code": [
+    203
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 1",
+   "code": [
+    207
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) .",
+   "code": [
+    211
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f11",
+   "code": [
+    215
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "home",
+   "code": [
+    224,
+    71
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "cursor left",
+   "code": [
+    224,
+    75
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "end",
+   "code": [
+    224,
+    79
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "delete",
+   "code": [
+    224,
+    83
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "left gui",
+   "code": [
+    224,
+    91
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(acpi) sleep",
+   "code": [
+    224,
+    95
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(acpi) wake",
+   "code": [
+    224,
+    99
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www refresh",
+   "code": [
+    224,
+    103
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) my computer",
+   "code": [
+    224,
+    107
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "home",
+   "code": [
+    224,
+    199
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "cursor left",
+   "code": [
+    224,
+    203
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "end",
+   "code": [
+    224,
+    207
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "delete",
+   "code": [
+    224,
+    211
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "left gui",
+   "code": [
+    224,
+    219
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(acpi) sleep",
+   "code": [
+    224,
+    223
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(acpi) wake",
+   "code": [
+    224,
+    227
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www refresh",
+   "code": [
+    224,
+    231
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) my computer",
+   "code": [
+    224,
+    235
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "print screen",
+   "code": [
+    224,
+    42,
+    224,
+    55
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "print screen",
+   "code": [
+    224,
+    183,
+    224,
+    170
+   ],
+   "down": false,
+   "up": true
+  }
+ ],
+ "set2": [
+  {
+   "key": "f3",
+   "code": [
+    4
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f4",
+   "code": [
+    12
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "left control",
+   "code": [
+    20
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "a",
+   "code": [
+    28
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "e",
+   "code": [
+    36
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "t",
+   "code": [
+    44
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "g",
+   "code": [
+    52
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "u",
+   "code": [
+    60
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "o",
+   "code": [
+    68
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": ";",
+   "code": [
+    76
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "[",
+   "code": [
+    84
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "capslock",
+   "code": [
+    88
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 7",
+   "code": [
+    108
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 0",
+   "code": [
+    112
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 6",
+   "code": [
+    116
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f11",
+   "code": [
+    120
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) *",
+   "code": [
+    124
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www search",
+   "code": [
+    224,
+    16
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "right control",
+   "code": [
+    224,
+    20
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www favourites",
+   "code": [
+    224,
+    24
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www refresh",
+   "code": [
+    224,
+    32
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www stop",
+   "code": [
+    224,
+    40
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www forward",
+   "code": [
+    224,
+    48
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) play/pause",
+   "code": [
+    224,
+    52
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www back",
+   "code": [
+    224,
+    56
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) my computer",
+   "code": [
+    224,
+    64
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) email",
+   "code": [
+    224,
+    72
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) media select",
+   "code": [
+    224,
+    80
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "home",
+   "code": [
+    224,
+    108
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "insert",
+   "code": [
+    224,
+    112
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "cursor right",
+   "code": [
+    224,
+    116
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f3",
+   "code": [
+    240,
+    4
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f4",
+   "code": [
+    240,
+    12
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "left control",
+   "code": [
+    240,
+    20
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "a",
+   "code": [
+    240,
+    28
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "e",
+   "code": [
+    240,
+    36
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "t",
+   "code": [
+    240,
+    44
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "g",
+   "code": [
+    240,
+    52
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "u",
+   "code": [
+    240,
+    60
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "o",
+   "code": [
+    240,
+    68
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": ";",
+   "code": [
+    240,
+    76
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "[",
+   "code": [
+    240,
+    84
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "capslock",
+   "code": [
+    240,
+    88
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 7",
+   "code": [
+    240,
+    108
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 0",
+   "code": [
+    240,
+    112
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 6",
+   "code": [
+    240,
+    116
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f11",
+   "code": [
+    240,
+    120
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) *",
+   "code": [
+    240,
+    124
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "print screen",
+   "code": [
+    224,
+    18,
+    224,
+    124
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www search",
+   "code": [
+    224,
+    240,
+    16
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "right control",
+   "code": [
+    224,
+    240,
+    20
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www favourites",
+   "code": [
+    224,
+    240,
+    24
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www refresh",
+   "code": [
+    224,
+    240,
+    32
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www stop",
+   "code": [
+    224,
+    240,
+    40
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www forward",
+   "code": [
+    224,
+    240,
+    48
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) play/pause",
+   "code": [
+    224,
+    240,
+    52
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www back",
+   "code": [
+    224,
+    240,
+    56
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) my computer",
+   "code": [
+    224,
+    240,
+    64
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) email",
+   "code": [
+    224,
+    240,
+    72
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) media select",
+   "code": [
+    224,
+    240,
+    80
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "home",
+   "code": [
+    224,
+    240,
+    108
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "insert",
+   "code": [
+    224,
+    240,
+    112
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "cursor right",
+   "code": [
+    224,
+    240,
+    116
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f9",
+   "code": [
+    1
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f1",
+   "code": [
+    5
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f10",
+   "code": [
+    9
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "tab",
+   "code": [
+    13
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "left alt",
+   "code": [
+    17
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "q",
+   "code": [
+    21
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "w",
+   "code": [
+    29
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "c",
+   "code": [
+    33
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "4",
+   "code": [
+    37
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "space",
+   "code": [
+    41
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "r",
+   "code": [
+    45
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "n",
+   "code": [
+    49
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "y",
+   "code": [
+    53
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "7",
+   "code": [
+    61
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": ",",
+   "code": [
+    65
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "0 (zero)",
+   "code": [
+    69
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": ".",
+   "code": [
+    73
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "p",
+   "code": [
+    77
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "=",
+   "code": [
+    85
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "right shift",
+   "code": [
+    89
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "\\",
+   "code": [
+    93
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 1",
+   "code": [
+    105
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) .",
+   "code": [
+    113
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 8",
+   "code": [
+    117
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) +",
+   "code": [
+    121
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 9",
+   "code": [
+    125
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "right alt",
+   "code": [
+    224,
+    17
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) previous track",
+   "code": [
+    224,
+    21
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) volume down",
+   "code": [
+    224,
+    33
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) next track",
+   "code": [
+    224,
+    77
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "end",
+   "code": [
+    224,
+    105
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "delete",
+   "code": [
+    224,
+    113
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "cursor up",
+   "code": [
+    224,
+    117
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "page up",
+   "code": [
+    224,
+    125
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f9",
+   "code": [
+    240,
+    1
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f1",
+   "code": [
+    240,
+    5
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f10",
+   "code": [
+    240,
+    9
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "tab",
+   "code": [
+    240,
+    13
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "left alt",
+   "code": [
+    240,
+    17
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "q",
+   "code": [
+    240,
+    21
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "w",
+   "code": [
+    240,
+    29
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "c",
+   "code": [
+    240,
+    33
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "4",
+   "code": [
+    240,
+    37
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "space",
+   "code": [
+    240,
+    41
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "r",
+   "code": [
+    240,
+    45
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "n",
+   "code": [
+    240,
+    49
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "y",
+   "code": [
+    240,
+    53
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "7",
+   "code": [
+    240,
+    61
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": ",",
+   "code": [
+    240,
+    65
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "0 (zero)",
+   "code": [
+    240,
+    69
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": ".",
+   "code": [
+    240,
+    73
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "p",
+   "code": [
+    240,
+    77
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "=",
+   "code": [
+    240,
+    85
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "right shift",
+   "code": [
+    240,
+    89
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "\\",
+   "code": [
+    240,
+    93
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 1",
+   "code": [
+    240,
+    105
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) .",
+   "code": [
+    240,
+    113
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 8",
+   "code": [
+    240,
+    117
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) +",
+   "code": [
+    240,
+    121
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 9",
+   "code": [
+    240,
+    125
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "right alt",
+   "code": [
+    224,
+    240,
+    17
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) previous track",
+   "code": [
+    224,
+    240,
+    21
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) volume down",
+   "code": [
+    224,
+    240,
+    33
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) next track",
+   "code": [
+    224,
+    240,
+    77
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "end",
+   "code": [
+    224,
+    240,
+    105
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "delete",
+   "code": [
+    224,
+    240,
+    113
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "cursor up",
+   "code": [
+    224,
+    240,
+    117
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "page up",
+   "code": [
+    224,
+    240,
+    125
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f2",
+   "code": [
+    6
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f8",
+   "code": [
+    10
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "` (back tick)",
+   "code": [
+    14
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "left shift",
+   "code": [
+    18
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "1",
+   "code": [
+    22
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "z",
+   "code": [
+    26
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "2",
+   "code": [
+    30
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "x",
+   "code": [
+    34
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "3",
+   "code": [
+    38
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "v",
+   "code": [
+    42
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "5",
+   "code": [
+    46
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "b",
+   "code": [
+    50
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "6",
+   "code": [
+    54
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "m",
+   "code": [
+    58
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "8",
+   "code": [
+    62
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "k",
+   "code": [
+    66
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "9",
+   "code": [
+    70
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "/",
+   "code": [
+    74
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "-",
+   "code": [
+    78
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "'",
+   "code": [
+    82
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "enter",
+   "code": [
+    90
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "backspace",
+   "code": [
+    102
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 2",
+   "code": [
+    114
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "escape",
+   "code": [
+    118
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 3",
+   "code": [
+    122
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "scrolllock",
+   "code": [
+    126
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) volume up",
+   "code": [
+    224,
+    50
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) www home",
+   "code": [
+    224,
+    58
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) /",
+   "code": [
+    224,
+    74
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) enter",
+   "code": [
+    224,
+    90
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(acpi) wake",
+   "code": [
+    224,
+    94
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "cursor down",
+   "code": [
+    224,
+    114
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "page down",
+   "code": [
+    224,
+    122
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f2",
+   "code": [
+    240,
+    6
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f8",
+   "code": [
+    240,
+    10
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "` (back tick)",
+   "code": [
+    240,
+    14
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "left shift",
+   "code": [
+    240,
+    18
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "1",
+   "code": [
+    240,
+    22
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "z",
+   "code": [
+    240,
+    26
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "2",
+   "code": [
+    240,
+    30
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "x",
+   "code": [
+    240,
+    34
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "3",
+   "code": [
+    240,
+    38
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "v",
+   "code": [
+    240,
+    42
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "5",
+   "code": [
+    240,
+    46
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "b",
+   "code": [
+    240,
+    50
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "6",
+   "code": [
+    240,
+    54
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "m",
+   "code": [
+    240,
+    58
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "8",
+   "code": [
+    240,
+    62
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "k",
+   "code": [
+    240,
+    66
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "9",
+   "code": [
+    240,
+    70
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "/",
+   "code": [
+    240,
+    74
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "-",
+   "code": [
+    240,
+    78
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "'",
+   "code": [
+    240,
+    82
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "enter",
+   "code": [
+    240,
+    90
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "backspace",
+   "code": [
+    240,
+    102
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 2",
+   "code": [
+    240,
+    114
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "escape",
+   "code": [
+    240,
+    118
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 3",
+   "code": [
+    240,
+    122
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "scrolllock",
+   "code": [
+    240,
+    126
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) volume up",
+   "code": [
+    224,
+    240,
+    50
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) www home",
+   "code": [
+    224,
+    240,
+    58
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) /",
+   "code": [
+    224,
+    240,
+    74
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) enter",
+   "code": [
+    224,
+    240,
+    90
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(acpi) wake",
+   "code": [
+    224,
+    240,
+    94
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "cursor down",
+   "code": [
+    224,
+    240,
+    114
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "page down",
+   "code": [
+    224,
+    240,
+    122
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "print screen",
+   "code": [
+    224,
+    240,
+    124,
+    224,
+    240,
+    18
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f5",
+   "code": [
+    3
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f12",
+   "code": [
+    7
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f6",
+   "code": [
+    11
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "s",
+   "code": [
+    27
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "d",
+   "code": [
+    35
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f",
+   "code": [
+    43
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "h",
+   "code": [
+    51
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "j",
+   "code": [
+    59
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "i",
+   "code": [
+    67
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "l",
+   "code": [
+    75
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "]",
+   "code": [
+    91
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 4",
+   "code": [
+    107
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) 5",
+   "code": [
+    115
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "numberlock",
+   "code": [
+    119
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(keypad) -",
+   "code": [
+    123
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f7",
+   "code": [
+    131
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "left gui",
+   "code": [
+    224,
+    31
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) mute",
+   "code": [
+    224,
+    35
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "right gui",
+   "code": [
+    224,
+    39
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) calculator",
+   "code": [
+    224,
+    43
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "apps",
+   "code": [
+    224,
+    47
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(acpi) power",
+   "code": [
+    224,
+    55
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(multimedia) stop",
+   "code": [
+    224,
+    59
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "(acpi) sleep",
+   "code": [
+    224,
+    63
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "cursor left",
+   "code": [
+    224,
+    107
+   ],
+   "down": true,
+   "up": false
+  },
+  {
+   "key": "f5",
+   "code": [
+    240,
+    3
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f12",
+   "code": [
+    240,
+    7
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f6",
+   "code": [
+    240,
+    11
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "s",
+   "code": [
+    240,
+    27
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "d",
+   "code": [
+    240,
+    35
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f",
+   "code": [
+    240,
+    43
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "h",
+   "code": [
+    240,
+    51
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "j",
+   "code": [
+    240,
+    59
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "i",
+   "code": [
+    240,
+    67
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "l",
+   "code": [
+    240,
+    75
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "]",
+   "code": [
+    240,
+    91
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 4",
+   "code": [
+    240,
+    107
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) 5",
+   "code": [
+    240,
+    115
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "numberlock",
+   "code": [
+    240,
+    119
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(keypad) -",
+   "code": [
+    240,
+    123
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "f7",
+   "code": [
+    240,
+    131
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "left gui",
+   "code": [
+    224,
+    240,
+    31
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) mute",
+   "code": [
+    224,
+    240,
+    35
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "right gui",
+   "code": [
+    224,
+    240,
+    39
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) calculator",
+   "code": [
+    224,
+    240,
+    43
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "apps",
+   "code": [
+    224,
+    240,
+    47
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(acpi) power",
+   "code": [
+    224,
+    240,
+    55
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(multimedia) stop",
+   "code": [
+    224,
+    240,
+    59
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "(acpi) sleep",
+   "code": [
+    224,
+    240,
+    63
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "cursor left",
+   "code": [
+    224,
+    240,
+    107
+   ],
+   "down": false,
+   "up": true
+  },
+  {
+   "key": "pause",
+   "code": [
+    225,
+    20,
+    119,
+    225,
+    240,
+    20,
+    240,
+    119
+   ],
+   "down": true,
+   "up": false
+  }
+ ]
+}
