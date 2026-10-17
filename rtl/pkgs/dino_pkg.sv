@@ -120,15 +120,15 @@ package dino_pkg;
     localparam logic[SPEED_WIDTH-1: 0] MAX_SPEED = MANTISSA * 10;
 
     // Jump related constants
-    localparam logic[COORD_WIDTH-1: 0] INTIAL_JUMP_VELOCITY = 9 * MANTISSA;
+    localparam logic[COORD_WIDTH-1: 0] INTIAL_JUMP_VELOCITY = 11 * MANTISSA;
     localparam logic signed[COORD_WIDTH-1: 0] DROP_VELOCITY = MANTISSA * 9 / 3; // 8/3
     localparam logic signed[COORD_WIDTH-1: 0] GRAVITY = -((COORD_WIDTH)'(MANTISSA * 6 / 10)); // 0.6
     localparam logic[COORD_WIDTH-1: 0] MIN_JUMP_HEIGHT = MANTISSA * 50 /3; // 50/3
     localparam logic[COORD_WIDTH-1: 0] MAX_JUMP_HEIGHT = MANTISSA * 224 / 3; // 224/3
 
     // Dino dimentions
-    localparam dimention_t DIM_DINO_STANDING = '{width: 50 * MANTISSA, height: 46 * MANTISSA};
-    localparam dimention_t DIM_DINO_DUCK     = '{width: 50 * MANTISSA, height: 28 * MANTISSA};
+    localparam dimention_t DIM_DINO_STANDING = '{width: 50 * MANTISSA, height: 44 * MANTISSA};
+    localparam dimention_t DIM_DINO_DUCK     = '{width: 50 * MANTISSA, height: 24 * MANTISSA};
 
     /// Screen settings
     localparam SCREEN_WIDTH_PURE  =  512;

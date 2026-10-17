@@ -76,20 +76,23 @@ module obsticle_generator
     // ----------------------------------------------------------------- //
     function automatic logic [7: 0] obs_width(input logic [TYPE_IDX_W-1: 0] id);
         case (id)
-            3'd0: obs_width     = 8'd11;   // small cactus x1
-            3'd1: obs_width     = 8'd20;   // small cactus x2
-            3'd2: obs_width     = 8'd16;   // large cactus x1
-            3'd3: obs_width     = 8'd30;   // large cactus x2
-            3'd4: obs_width     = 8'd40;   // large cactus x3
-            default: obs_width  = 8'd20; // pterodactyl
+            3'd0: obs_width     = 8'd16;   // small cactus x1
+            3'd1: obs_width     = 8'd33;   // small cactus x2
+            3'd2: obs_width     = 8'd23;   // large cactus x1
+            3'd3: obs_width     = 8'd39;   // large cactus x2
+            3'd4: obs_width     = 8'd50;   // large cactus x3
+            default: obs_width  = 8'd42;   // pterodactyl
         endcase
     endfunction
 
     function automatic logic [7: 0] obs_height(input logic [TYPE_IDX_W-1: 0] id);
         case (id)
-            3'd0, 3'd1:         obs_height = 8'd19;  // small cacti
-            3'd2, 3'd3, 3'd4:   obs_height = 8'd22;  // large cacti
-            default:            obs_height = 8'd23;  // pterodactyl
+            3'd0: obs_height     = 8'd33;   // small cactus x1
+            3'd1: obs_height     = 8'd33;   // small cactus x2
+            3'd2: obs_height     = 8'd46;   // large cactus x1
+            3'd3: obs_height     = 8'd46;   // large cactus x2
+            3'd4: obs_height     = 8'd46;   // large cactus x3
+            default: obs_height  = 8'd36; // pterodactyl
         endcase
     endfunction
 
@@ -97,7 +100,7 @@ module obsticle_generator
     function automatic logic [7: 0] obs_y(input logic [TYPE_IDX_W-1: 0] id);
         case (id)
             3'd5: obs_y = 8'd40;   // high flight
-            3'd6: obs_y = 8'd20;   // middle flight
+            3'd6: obs_y = 8'd19;   // middle flight
             3'd7: obs_y = 8'(DIM_DINO_DUCK.height) + 2;   // low flight (duck under it)
             default: obs_y = 8'd0; // cacti sit on the ground
         endcase
