@@ -1,12 +1,18 @@
 import dino_pkg::*;
 
-module collision_tester
-(
+// =============================================================================
+// Instantiates `OBJECT_COUNT AABB` comparators to check the dino collider against valid obstacle colliders,
+// asserts collision only while the game is GAME_RUNNING, and registers o_collide (suppressed by `DEBUG_IMMORTAL`).
+// =============================================================================
+
+module collision_tester#(
+    parameter OBJECT_COUNT
+) (
         input i_clk,
         input i_rst,
         
-        input[OBSTICLE_COUNT-1: 0][COLLIDER_WIDTH-1: 0] i_obsticles,
-        input[OBSTICLE_COUNT-1: 0] i_valid_collider, 
+        input[OBJECT_COUNT-1: 0][COLLIDER_WIDTH-1: 0] i_obsticles,
+        input[OBJECT_COUNT-1: 0] i_valid_collider, 
         input[COLLIDER_WIDTH-1: 0] i_dino_collider,
 
         input game_state_t i_state,
@@ -17,7 +23,7 @@ module collision_tester
     // Colliding
     // ----------------------------------------------------------------- //
     logic is_collided;
-    logic[OBSTICLE_COUNT-1: 0] collided;
+    logic[OBJECT_COUNT-1: 0] collided;
 
     // Collisions only end the run while the game is actually running.
     assign is_collided = (i_state == GAME_RUNNING)
@@ -40,7 +46,7 @@ module collision_tester
     // ----------------------------------------------------------------- //
     genvar i;
     generate
-        for (i = 0; i < OBSTICLE_COUNT; i = i + 1) begin : gen
+        for (i = 0; i < OBJECT_COUNT; i = i + 1) begin : gen
             
             aabb_test u_aabb (
                 .i_clk(i_clk),

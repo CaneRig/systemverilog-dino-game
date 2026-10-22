@@ -1,8 +1,20 @@
-// =============================================================================
-//  horizon_generator.sv
-// =============================================================================
 import dino_pkg::*;
 import animaiton_keys::*;
+
+// =============================================================================
+// `rd_horizon_generator.sv`
+//
+// Renders the scrolling ground line and the bumps of the horizon.
+// Everything scrolls left at `i_speed` on every `i_tick`, and horizon tiles that leave the left edge are recycled on the right with a new random shape.
+//
+// - most recycled tiles are flat, the rest are one of two bump variants.
+//
+// Corner cases:
+// - reset restores all tiles to flat and the ground scroll to zero.
+// - the random sequence is deterministic after reset, since the generator uses a fixed seed.
+// - an assertion fires at elaboration if `NO_RENDER_X_BORDERS` is not larger than the tile width.
+// - `o_valid` follows the first tile only.
+// =============================================================================
 
 module rd_horizon_generator(
     input i_clk,

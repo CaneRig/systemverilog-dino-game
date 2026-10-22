@@ -1,6 +1,13 @@
 // idea from https://kishimotostudios.com/articles/aabb_collision/
 import dino_pkg::*;
 
+// =============================================================================
+// Axis-aligned bounding-box collision test for two packed `rect_t` inputs.
+// `i_first` and `i_second` are decoded into `rect_t` and checked for separation on each axis.
+// `o_collide` is registered and updates only when `i_valid` is high.
+// Touching edges count as a collision because separation uses strict `>` and `<` comparisons.
+// =============================================================================
+
 module aabb_test
 (
     input i_clk,

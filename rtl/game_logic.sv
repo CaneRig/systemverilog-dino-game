@@ -84,7 +84,9 @@ module game_logic
     // ----------------------------------------------------------------- //
     logic dino_collided;
 
-    collision_tester u_collision_tst (
+    collision_tester#(
+        .OBJECT_COUNT(OBSTICLE_COUNT)
+    ) u_collision_tst (
         .i_clk              (i_clk),
         .i_rst              (session_rst),
 

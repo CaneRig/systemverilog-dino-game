@@ -1,5 +1,20 @@
 import dino_pkg::*;
 
+// =============================================================================
+// `signal_square_generator.sv`
+//
+// Square-wave sample generator with frequency `FREQ` and amplitude `VOLUME`, sampled at `TARGET_FS`.
+// A new sample is produced each time `i_next` is high, and the sign flips every half period of `FREQ`.
+//
+// - starts at `-VOLUME` after reset, then alternates between `+VOLUME` and `-VOLUME`.
+// - `o_sample` holds its value while `i_next` is low.
+//
+// Corner cases:
+// - reset clears `o_sample` to zero until the first `i_next`.
+// - the half period is rounded to a whole number of samples, so the real frequency can deviate from `FREQ`.
+// - an assertion fires at elaboration if `FREQ` is not in `(0, TARGET_FS / 2]`, or if `VOLUME` does not fit a signed sample.
+// =============================================================================
+
 module signal_square_generator #(
     parameter int TARGET_FS = AU_SAMPLE_RATE,
     parameter int FREQ      = 100,

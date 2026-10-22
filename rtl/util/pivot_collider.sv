@@ -1,6 +1,14 @@
 // Turns a bottom-left pivot plus a size into an AABB rectangle
 import dino_pkg::*;
 
+// =============================================================================
+// Builds an AABB `rect_t` from a bottom-left pivot and size.
+// `i_x`/`i_y` are the bottom-left corner, `i_w`/`i_h` are the box dimensions.
+// `o_collision` is combinational and changes immediately with the inputs, so register it externally if a stable value is needed.
+// Corner case: `max_x`/`max_y` saturate to `COORD_MAX` if `pivot + size` overflows `COORD_WIDTH`.
+// Widths and `rect_t` come from `dino_pkg`.
+// =============================================================================
+
 module pivot_collider
 (
     input [COORD_WIDTH-1: 0] i_x, // Bottom-left x coordinate of the collision box

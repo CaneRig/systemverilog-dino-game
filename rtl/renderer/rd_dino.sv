@@ -1,6 +1,21 @@
 import dino_pkg::*;
 import animaiton_keys::*;
 
+// =============================================================================
+// `rd_dino.sv`
+//
+// Renders the dino sprite at the position given by `i_dino_render`, choosing the animation frame from the game state.
+//
+// - `GAME_IDLE`: standing dino that blinks periodically.
+// - `GAME_RUNNING` and `GAME_PAUSED`: running or ducking frames, alternating the legs over time.
+// - `GAME_GAMEOVER`: dead dino frame.
+//
+// Corner cases:
+// - the animation timer advances on `i_tick` and freezes in `GAME_PAUSED` and `GAME_GAMEOVER`.
+// - an unknown texture id while running or paused shows the dead dino frame.
+// - the texture id in `i_dino_render` is ignored in `GAME_IDLE` and `GAME_GAMEOVER`.
+// =============================================================================
+
 module rd_dino (
     input i_clk,
     input i_rst,

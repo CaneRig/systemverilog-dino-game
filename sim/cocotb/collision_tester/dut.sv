@@ -33,7 +33,9 @@ module dut (
     assign state_e       = game_state_t'(state);
 
     // ---- DUT --------------------------------------------------------------
-    collision_tester u_collision_tester (
+    collision_tester#(
+        .OBJECT_COUNT(OBSTICLE_COUNT)
+    ) u_collision_tester (
         .i_clk            (clk),
         .i_rst            (rst),
 

@@ -1,12 +1,23 @@
-// Game state FSM for the dino game.
-//
-// States: GAME_IDLE -> GAME_RUNNING <-> GAME_PAUSED
-//                                   -> GAME_GAMEOVER -> GAME_RUNNING
-//
-// i_jump / i_duck / i_pause are treated as *events*: only a 0->1 transition is
-// acted on, so a button held down for many clocks produces a single action.
-// i_gameover is treated as a level, since it comes from the collision detector.
 import dino_pkg::*;
+
+// =============================================================================
+// `game_state_controller.sv`
+//
+// Game state machine that switches between idle, running, paused and game-over states.
+// Reacts to button presses, and emits a session reset pulse together with the hit and pause sound triggers.
+//
+// - FSM: `GAME_IDLE` -> `GAME_RUNNING` on a press of `i_jump`, `i_duck` or `i_pause`.
+// - `GAME_RUNNING` <-> `GAME_PAUSED` on a press of `i_pause`.
+// - `GAME_RUNNING` -> `GAME_GAMEOVER` on `i_gameover`, which also pulses `o_au_hit`.
+// - `GAME_GAMEOVER` -> `GAME_RUNNING` on a press of `i_jump` or `i_duck`, which also pulses `o_session_rst`.
+// - `o_au_pause` pulses when entering `GAME_PAUSED`.
+//
+// Corner cases:
+// - only rising edges of the buttons count, so holding a button does not repeat the action.
+// - `i_gameover` wins over `i_pause` when both arrive in the same clock.
+// - `i_gameover` is ignored outside `GAME_RUNNING`, and `i_pause` is ignored in `GAME_GAMEOVER`.
+// - reset sets the state to `GAME_IDLE`.
+// =============================================================================
 
 module game_state_controller
 (

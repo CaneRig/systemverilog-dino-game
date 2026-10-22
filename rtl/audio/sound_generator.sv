@@ -1,5 +1,23 @@
 import dino_pkg::*;
 
+// =============================================================================
+// `sound_generator.sv`
+//
+// Generates the game sound effects as a stream of signed samples at `TARGET_FS`.
+// Each `i_play_*` pulse starts one effect, and the active effects are summed into `o_sample`.
+// `o_next` pulses once per output sample.
+//
+// - `i_play_press`: short triangle beep.
+// - `i_play_hit`: low square tone with a short silent gap in the middle.
+// - `i_play_reached`: two-tone square jingle that switches from a mid to a high pitch.
+// - `i_play_pause`: short blend of triangle and low square tones.
+//
+// Corner cases:
+// - a new pulse restarts its effect from the beginning, even if it is still playing.
+// - overlapping effects are added together without saturation.
+// - reset silences all effects.
+// =============================================================================
+
 module sound_generator #(
     parameter int TARGET_FS   = AU_SAMPLE_RATE
 ) (

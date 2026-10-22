@@ -1,5 +1,22 @@
 import dino_pkg::*;
 
+// =============================================================================
+// `dino_controller.sv`
+//
+// Dino state machine with run, jump, duck and forced drop, plus speed ramp, collision box, renderer payload and jump sound pulse.
+//
+// - FSM: `DINO_RUN` -> `DINO_JUMP` on `i_jump`, or -> `DINO_DUCK` on `i_duck`
+// - `DINO_JUMP` -> `DINO_DROP` on `i_duck`, -> `DINO_RUN` / `DINO_DUCK` on landing
+// - `DINO_DUCK` -> `DINO_RUN` when `i_duck` clears
+// - `DINO_DROP` -> `DINO_RUN` / `DINO_DUCK` on landing
+// - speed rises every `TICKS_PER_ACCELERATION` ticks and saturates at `MAX_SPEED`
+// - `o_au_jump` pulses when entering `DINO_JUMP` on a tick
+//
+// Corner cases:
+// - reset sets `speed = INITIAL_SPEED`, `y = 0`, `v = 0`, state `DINO_RUN`
+// - landing clamps `y` / `v` to zero
+// =============================================================================
+
 module dino_controller
 (
     input i_clk,

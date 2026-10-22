@@ -1,6 +1,18 @@
 import dino_pkg::*;
 import animaiton_keys::*;
 
+// =============================================================================
+// `rd_obstacles.sv`
+//
+// Renders all obstacles described by `i_obstacles_render`, one slot per obstacle.
+// Each slot is drawn as one of the cactus variants or as a pterodactyl, whose wings flap every 16 ticks of `i_tick`.
+//
+// Corner cases:
+// - a slot with an unrecognised texture id, such as an empty slot, draws nothing.
+// - when obstacles overlap, the lowest slot index is drawn on top.
+// - `o_valid` follows the first slot only.
+// =============================================================================
+
 module rd_obstacles (
     input i_clk,
     input i_rst,

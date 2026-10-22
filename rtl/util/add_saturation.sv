@@ -1,4 +1,19 @@
-// Unsigned add with clamping to [MIN_VALUE, MAX_VALUE].
+// =============================================================================
+// Unsigned addition with saturation to `[MIN_VALUE, MAX_VALUE]`.
+//
+// - `i_a`, `i_b`: unsigned addends of `WIDTH` bits.
+// - `o_sum`: saturated unsigned sum of `WIDTH` bits.
+// - `WIDTH`: operand/result width.
+// - `MIN_VALUE`, `MAX_VALUE`: saturation bounds.
+//
+// The sum is computed in `WIDTH+1` bits so the addition itself cannot wrap.
+// `o_sum` is clamped to `MIN_VALUE` or `MAX_VALUE` when outside the range.
+//
+// Corner cases:
+// - `WIDTH < 1`, negative bounds, or `MIN_VALUE > MAX_VALUE` raise `$error`.
+// - Bounds above the representable `WIDTH`-bit maximum are clamped with `$warning`.
+// =============================================================================
+
 module add_saturation #(
     parameter WIDTH = 1,
     parameter MIN_VALUE = 0,

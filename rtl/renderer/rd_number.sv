@@ -1,5 +1,17 @@
 import dino_pkg::*;
 
+// =============================================================================
+// `rd_number.sv`
+//
+// Renders an unsigned number as a fixed row of `DIGIT_COUNT` decimal digits starting at `ANCHOR_X`, `ANCHOR_Y`.
+// Digits are spaced by `DIGIT_SPACING` pixels and drawn in `TARGET_COLOR`.
+//
+// Corner cases:
+// - leading zeros are drawn, since the digit count is fixed.
+// - values with more than `DIGIT_COUNT` digits show only the lowest digits.
+// - assertions fire at elaboration if `INPUT_VALUE_MAX` does not fit in `DIGIT_COUNT` digits, or if `DIGIT_SPACING` is smaller than the glyph width.
+// =============================================================================
+
 module rd_number #(
     parameter int                       INPUT_VALUE_MAX = 1000,
               int                       DIGIT_COUNT     = 3,

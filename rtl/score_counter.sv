@@ -1,5 +1,19 @@
 import dino_pkg::*;
 
+// =============================================================================
+// `score_counter.sv`
+//
+// Score and high-score counter that increments once every `TICKS_PER_SCORE` game ticks.
+// Also raises `o_au_reached` while the score is a non-zero multiple of 100, to trigger the milestone sound.
+//
+// - `o_hiscore` follows the largest score reached.
+//
+// Corner cases:
+// - `i_rst` clears `o_score` but not `o_hiscore`, which is cleared only at power-up.
+// - `i_gamestate` is not used, so counting is controlled only by `i_tick`.
+// - `o_au_reached` stays high for the whole score step, not just a single clock.
+// =============================================================================
+
 module score_counter
 (
     input i_clk,

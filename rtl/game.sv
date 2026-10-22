@@ -1,5 +1,19 @@
 import dino_pkg::*;
 
+// =============================================================================
+// `game.sv`
+//
+// Top-level game module: connects score, game logic, audio and the VGA renderer.
+// Takes the three player buttons and produces the VGA colour and sync signals plus a stream of audio samples.
+//
+// - the game state is shared by the score counter, game logic and renderer.
+// - sound effects are triggered by jump, hit, pause and score milestones.
+//
+// Corner cases:
+// - game logic and score are reset by `i_rst`, or by `i_jump` / `i_duck` while the state is `GAME_GAMEOVER`.
+// - audio and renderer are reset only by `i_rst`.
+// =============================================================================
+
 module game 
 (
     input i_clk,
@@ -19,6 +33,7 @@ module game
     output logic signed [AU_SAMPLE_WIDTH-1:0] o_sample
 );
     game_state_t game_state;
+    logic        game_tick;
 
     // Game reset 
     logic grst;
@@ -46,6 +61,8 @@ module game
     score_counter u_score(
         .i_clk      (i_clk),
         .i_rst      (grst),
+
+        .i_tick     (game_tick),
         .i_gamestate(game_state),
 
         .o_score    (score),
@@ -58,7 +75,6 @@ module game
     logic[RENDER_WIDTH-1: 0] dino_renderer;
     logic[OBSTICLE_COUNT-1: 0][RENDER_WIDTH-1: 0] obsticles_renderer;
 
-    logic                    game_tick;
     logic[SPEED_WIDTH-1: 0]  game_speed;
 
     game_logic u_logic (

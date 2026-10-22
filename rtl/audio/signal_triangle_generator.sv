@@ -1,5 +1,19 @@
 import dino_pkg::*;
 
+// =============================================================================
+// `signal_triangle_generator.sv`
+//
+// Triangle-wave sample generator with frequency `FREQ` and peak amplitude `VOLUME`, sampled at `TARGET_FS`.
+// A new sample is produced each time `i_next` is high, and the output ramps linearly between `+VOLUME` and `-VOLUME`.
+//
+// - starts at `+VOLUME` after reset and falls to `-VOLUME` over half a period, then rises back.
+// - `o_sample` holds its value while `i_next` is low.
+//
+// Corner cases:
+// - reset clears `o_sample` to zero until the first `i_next`.
+// - the half period is rounded to a whole number of samples, so the real frequency can deviate from `FREQ`.
+// - an assertion fires at elaboration if `FREQ` is not in `(0, TARGET_FS / 2]`, or if `VOLUME` does not fit a signed sample.
+// =============================================================================
 
 module signal_triangle_generator #(
     parameter int TARGET_FS = AU_SAMPLE_RATE,
