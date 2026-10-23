@@ -65,8 +65,8 @@ class Rect:
         self.min_y, self.max_y = min_y, max_y
 
     @classmethod
-    def from_pivot(cls, x, y, w, h):
-        """Same mapping pivot_collider.sv performs, including the clamp."""
+    def from_box(cls, x, y, w, h):
+        """Bottom-left corner + size -> rect, with the clamp at COORD_MAX (the box dino_controller builds)."""
         return cls(x, min(x + w, COORD_MAX), y, min(y + h, COORD_MAX))
 
     def packed(self) -> int:
@@ -141,8 +141,8 @@ def pack_obstacles(obstacles) -> int:
 # dino and the filler must not be the same rectangle).
 FAR_AWAY = Rect(COORD_MAX - 1, COORD_MAX, COORD_MAX - 1, COORD_MAX)
 IDLE_DINO = Rect(0, 0, 0, 0)
-DINO = Rect.from_pivot(10, 0, 20, 21)  # DINO_X_POS with DIM_DINO_STANDING
-HIT = Rect.from_pivot(15, 5, 8, 8)     # sits inside DINO
+DINO = Rect.from_box(10, 0, 20, 21)  # DINO_X_POS with DIM_DINO_STANDING
+HIT = Rect.from_box(15, 5, 8, 8)     # sits inside DINO
 
 
 def drive(dut, dino, obstacles, valid, state=GAME_RUNNING):
@@ -235,7 +235,7 @@ async def test_reset(dut):
 async def test_no_collision_when_disjoint(dut):
     """Fully separated rectangles never assert o_collide."""
     model = await setup(dut)
-    obstacles = [Rect.from_pivot(200 + 40 * i, 100, 10, 10)
+    obstacles = [Rect.from_box(200 + 40 * i, 100, 10, 10)
                  for i in range(OBSTICLE_COUNT)]
     got = await steady(dut, model, DINO, obstacles, ALL_VALID,
                        ctx=f"obstacles {obstacles} all clear of the dino")
@@ -287,7 +287,7 @@ async def test_valid_mask_gates_collision(dut):
 async def test_all_obstacles_collide(dut):
     """Several simultaneous overlaps still produce a single asserted o_collide."""
     model = await setup(dut)
-    obstacles = [Rect.from_pivot(10 + i, 0, 5, 5) for i in range(OBSTICLE_COUNT)]
+    obstacles = [Rect.from_box(10 + i, 0, 5, 5) for i in range(OBSTICLE_COUNT)]
     for valid in (0b11111, 0b10101, 0b01010, 0b00001, 0b10000):
         await idle(dut, model)
         got = await steady(dut, model, DINO, obstacles, valid,
@@ -324,7 +324,7 @@ async def test_edge_touching(dut):
 
     # DINO sits on the ground (min_y = 0), so a raised dino is needed to probe
     # the `above` comparison from below.
-    raised = Rect.from_pivot(10, 30, 20, 21)
+    raised = Rect.from_box(10, 30, 20, 21)
 
     # Each of the four rejection terms in aabb_test is probed at its exact
     # boundary and one unit past it.
@@ -375,9 +375,9 @@ async def test_boundary_coordinates(dut):
                        ctx="adjacent point rects")
     check("o_collide", got, 0, "point at (0,0) versus point at (1,0)")
 
-    # pivot_collider clamps, so a full-size box saturates rather than wrapping.
-    full = Rect.from_pivot(0, 0, COORD_MAX, COORD_MAX)
-    check("clamped max_x", full.max_x, COORD_MAX, "pivot_collider saturation model")
+    # a box is clamped at COORD_MAX, so a full-size box saturates rather than wrapping.
+    full = Rect.from_box(0, 0, COORD_MAX, COORD_MAX)
+    check("clamped max_x", full.max_x, COORD_MAX, "box saturation model")
     corner = Rect(COORD_MAX, COORD_MAX, COORD_MAX, COORD_MAX)
 
     await idle(dut, model)
@@ -511,7 +511,7 @@ async def test_random_vs_model(dut):
             x = random.randint(0, COORD_MAX)
             y = random.randint(0, COORD_MAX)
             w, h = random.randint(0, 64), random.randint(0, 64)
-        return Rect.from_pivot(x, y, w, h)
+        return Rect.from_box(x, y, w, h)
 
     hits = 0
     resets = 0

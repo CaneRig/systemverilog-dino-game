@@ -35,7 +35,7 @@ package dino_pkg;
     // Configuration
     // -------------------------------------------------------------------------
     // Clock settings
-    localparam CLOCK_HS = 25*10**5;
+    localparam CLOCK_HS = 25*10**6;
     localparam TARGET_GAMETICK_HZ = 60;
 
     // FXP Settings

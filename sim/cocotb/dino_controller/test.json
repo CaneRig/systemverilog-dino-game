@@ -7,7 +7,6 @@
   "sources": [
     "rtl/pkgs/dino_pkg.sv",
     "rtl/logic/dino_controller.sv",
-    "rtl/util/add_saturation.sv",
-    "rtl/util/pivot_collider.sv"
+    "rtl/util/add_saturation.sv"
   ]
 }

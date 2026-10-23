@@ -1,0 +1,7 @@
+{
+  "description": "VGA timing generator: 800x525 frame, sync pulses, picture window and game coordinates",
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv",
+    "rtl/renderer/vga_signal_generator.sv"
+  ]
+}
