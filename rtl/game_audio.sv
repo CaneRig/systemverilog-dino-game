@@ -30,6 +30,11 @@ module game_audio #(
     output logic                              o_valid,
     output logic signed [AU_SAMPLE_WIDTH-1:0] o_sample 
 );
+    // ----------------------------------------------------------------- //
+    // Register logic & sync
+    // ----------------------------------------------------------------- //
+    
+
     logic signed [AU_SAMPLE_WIDTH-1:0] raw_sample;
     logic                              raw_next;
 
@@ -46,6 +51,11 @@ module game_audio #(
         end
     end
 
+    // ----------------------------------------------------------------- //
+    // Generate sound
+    // ----------------------------------------------------------------- //
+
+
     sound_generator #(
         .TARGET_FS(SAMPLE_RATE)
     ) u_sound_gen (
@@ -60,6 +70,10 @@ module game_audio #(
         .o_sample       (raw_sample_next),
         .o_next         (raw_next_next)
     );
+
+    // ----------------------------------------------------------------- //
+    // Apply lo-pas filter
+    // ----------------------------------------------------------------- //
 
     audio_band_filter #(
         .SAMPLE_RATE(SAMPLE_RATE)
