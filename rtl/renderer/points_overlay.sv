@@ -1,7 +1,6 @@
 import dino_pkg::*;
 
-//// =============================================================================
-// points_overlay.sv
+// =============================================================================
 // Stacked image overlay. The lower-index are located lower in the stack
 // The layer `i` is skipped iff `i_trnsp[i]|~i_valid[i]`
 // The result is registered (one clock of latency); o_valid is high once every

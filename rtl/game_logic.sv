@@ -1,7 +1,22 @@
-// module handling all game logic
 import dino_pkg::*;
 
-module game_logic 
+// =============================================================================
+// Game logic: joins the dino, the obstacles, the collision test, the game state machine and the game tick.
+// Buttons come in, what to draw (dino, obstacles, state, speed, tick) and the sound triggers go out.
+//
+// - `gametick_generator` makes the game tick (`o_tick`), it only runs while the game is not paused.
+// - `dino_controller` moves the dino on `i_jump` / `i_duck` and sets the game speed (`o_speed`), `obsticle_generator` moves the obstacles by that speed.
+// - `collision_tester` compares the dino with the obstacles and tells `game_state_controller` about a hit.
+// - `game_state_controller` keeps the state (`o_game_state`: idle, running, paused, game over).
+// - `o_dino_render` / `o_obsticles` are the render descriptors for the renderer, `o_au_jump` / `o_au_hit` / `o_au_pause` are one clock sound triggers.
+// - every sub-module is reset by `session_rst = i_rst | the state machine's session reset pulse`, so a new session starts from scratch.
+//
+// Corner cases:
+// - the sound triggers are pulses made by the sub-modules, they are not stretched here.
+// - the speed and the tick are only meaningful in `GAME_RUNNING`, the tick stops in `GAME_PAUSED`.
+// =============================================================================
+
+module game_logic
 (
     input i_clk, 
     input i_rst,

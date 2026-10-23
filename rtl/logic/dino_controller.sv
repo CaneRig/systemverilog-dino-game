@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `dino_controller.sv`
-//
 // Dino state machine with run, jump, duck and forced drop, plus speed ramp, collision box, renderer payload and jump sound pulse.
 //
 // - FSM: `DINO_RUN` -> `DINO_JUMP` on `i_jump`, or -> `DINO_DUCK` on `i_duck`

@@ -2,8 +2,6 @@ import dino_pkg::*;
 import animaiton_keys::*;
 
 // =============================================================================
-// `rd_horizon_generator.sv`
-//
 // Renders the scrolling ground line and the bumps of the horizon.
 // Everything scrolls left at `i_speed` on every `i_tick`, and horizon tiles that leave the left edge are recycled on the right with a new random shape.
 //

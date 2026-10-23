@@ -1,6 +1,12 @@
 import dino_pkg::*;
 
+// =============================================================================
 // Draws the "GAME OVER" / "PAUSED" banner in the middle of the screen.
+// Depending on the `i_game_state` it draws differenct banners:
+// - on `GAME_GAMEOVER` draws the game-over banner
+// - on `GAME_PAUSED` draws the paused banner
+// =============================================================================
+
 module rd_overlay #(
     parameter screen_color TARGET_COLOR = SCREEN_COLOR_FG
 ) (

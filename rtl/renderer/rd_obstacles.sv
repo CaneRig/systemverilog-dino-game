@@ -2,8 +2,6 @@ import dino_pkg::*;
 import animaiton_keys::*;
 
 // =============================================================================
-// `rd_obstacles.sv`
-//
 // Renders all obstacles described by `i_obstacles_render`, one slot per obstacle.
 // Each slot is drawn as one of the cactus variants or as a pterodactyl, whose wings flap every 16 ticks of `i_tick`.
 //

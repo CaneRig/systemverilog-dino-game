@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `game.sv`
-//
 // Top-level game module: connects score, game logic, audio and the VGA renderer.
 // Takes the three player buttons and produces the VGA colour and sync signals plus a stream of audio samples.
 //

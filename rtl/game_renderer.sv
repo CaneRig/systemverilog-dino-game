@@ -1,6 +1,4 @@
 // =============================================================================
-// game_renderer.sv
-//
 // vga_signal_generator -> (x, y) -> six renderers -> points_overlay -> color_picker
 //
 // Layers, bottom to top (the order of the points_overlay inputs):

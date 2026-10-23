@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `score_counter.sv`
-//
 // Score and high-score counter that increments once every `TICKS_PER_SCORE` game ticks.
 // Also raises `o_au_reached` while the score is a non-zero multiple of 100, to trigger the milestone sound.
 //

@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `gametick_generator.sv`
-//
 // The game is targeted around 60FPS
 //
 // Divides `i_clk` by `CLOCK_HS / TARGET_GAMETICK_HZ` to produce the game tick pulse on `o_tick`, gated by `i_should_play`.

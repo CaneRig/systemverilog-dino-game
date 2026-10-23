@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `signal_square_generator.sv`
-//
 // Square-wave sample generator with frequency `FREQ` and amplitude `VOLUME`, sampled at `TARGET_FS`.
 // A new sample is produced each time `i_next` is high, and the sign flips every half period of `FREQ`.
 //

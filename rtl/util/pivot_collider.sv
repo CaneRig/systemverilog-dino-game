@@ -1,4 +1,3 @@
-// Turns a bottom-left pivot plus a size into an AABB rectangle
 import dino_pkg::*;
 
 // =============================================================================

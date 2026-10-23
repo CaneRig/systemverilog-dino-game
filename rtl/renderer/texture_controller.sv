@@ -1,11 +1,21 @@
 import dino_pkg::*;
 
 // =============================================================================
-// texture_controller.sv
-// An controller for texture sampling that manages the 
-// - positioning
-// - out-of bounds scenario
-//// =============================================================================
+// Pixel sampler of one texture: tells whether the screen pixel `(i_px, i_py)` is an opaque pixel of a texture placed at `(i_tx, i_ty)`.
+// The pixel rows live in the parent LUT: this module outputs the row index `uy` and samples the row `hline_trnsp` the parent returns for it.
+//
+// - the texture origin is its bottom-left corner, `(0, 0)` of the screen is bottom-left and y grows upwards.
+// - `i_tx` / `i_ty` are fixed point (`FRACTIONAL_PART_WIDTH` fractional bits), the fraction is dropped (floor).
+// - `hline_trnsp` bit `IMAGE_WIDTH-1` is the left-most pixel, a set bit is a transparent pixel.
+// - an opaque pixel is output as `TARGET_COLOR`, the texture carries no color of its own.
+// - the result is registered (one clock of latency, `uy` itself is combinational), `o_valid` is `i_valid` delayed by one clock.
+//
+// Corner cases:
+// - a pixel outside of the `IMAGE_WIDTH x IMAGE_HEIGHT` rectangle is transparent with color `SCREEN_COLOR_NONE`, `uy` is 0.
+// - the origin is a signed number, so the integer part of `i_tx` / `i_ty` is limited to `COORD_WIDTH - FRACTIONAL_PART_WIDTH` bits: an origin right of that range wraps to a negative one and the texture disappears.
+// - `o_color` / `o_trnsp` hold their values while `i_valid` is low.
+// - reset sets the output to transparent and not valid.
+// =============================================================================
 
 module texture_controller #(
     parameter  int          IMAGE_WIDTH  = 8,

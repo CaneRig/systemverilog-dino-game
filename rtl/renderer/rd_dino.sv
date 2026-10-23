@@ -2,8 +2,6 @@ import dino_pkg::*;
 import animaiton_keys::*;
 
 // =============================================================================
-// `rd_dino.sv`
-//
 // Renders the dino sprite at the position given by `i_dino_render`, choosing the animation frame from the game state.
 //
 // - `GAME_IDLE`: standing dino that blinks periodically.

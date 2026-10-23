@@ -1,17 +1,18 @@
 import dino_pkg::*;
 import animaiton_keys::*;
 
+// =============================================================================
 // Sky: day-night cycle, moon, drifting clouds and twinkling stars.
 //
-// The cycle is DAY -> DUSK -> NIGHT -> DAWN. During DUSK/DAWN `o_night_level`
-// ramps one step at a time, so a palette blended with it fades smoothly
-// instead of switching:
+// The cycle is DAY -> DUSK -> NIGHT -> DAWN. During DUSK/DAWN `o_night_level` ramps one step at a time, 
+// so a palette blended with it fades smoothly instead of switching:
 //
 //     o_night_level = 0      full day palette
 //     o_night_level = 2**NIGHT_LEVEL_WIDTH-1   full night palette
 //
-// `o_daytime` is the same cycle collapsed to the two discrete themes (it
-// flips at the middle of the ramp).
+// `o_daytime` is the same cycle collapsed to the two discrete themes (it flips at the middle of the ramp).
+// =============================================================================
+
 module rd_sky #(
     // Phase lengths, in i_tick pulses (the day/night lengths must fit TIMER_W)
     parameter int DAY_TICKS      = 1800,

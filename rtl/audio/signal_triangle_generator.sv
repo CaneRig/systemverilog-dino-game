@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `signal_triangle_generator.sv`
-//
 // Triangle-wave sample generator with frequency `FREQ` and peak amplitude `VOLUME`, sampled at `TARGET_FS`.
 // A new sample is produced each time `i_next` is high, and the output ramps linearly between `+VOLUME` and `-VOLUME`.
 //

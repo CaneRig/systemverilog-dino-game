@@ -1,5 +1,6 @@
 import dino_pkg::*;
 
+// =============================================================================
 // PS/2 key parser: instances `ps2_keyboard_driver` (bytes) and turns the key codes into the three
 // game buttons.
 //
@@ -31,6 +32,8 @@ import dino_pkg::*;
 //                     bit 7 set is not a bound key
 // The key state is kept per key (7 flags), so `w` and `space` can overlap: JUMP drops only when
 // both are released.
+// =============================================================================
+
 module ps2_keyboard #(
     parameter int TRCN_ID_WIDTH     = 2,
     parameter int CLOCK_FREQ        = CLOCK_HS,     // i_clk, Hz

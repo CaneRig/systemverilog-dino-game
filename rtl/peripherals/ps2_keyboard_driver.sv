@@ -1,5 +1,6 @@
 import dino_pkg::*;
 
+// =============================================================================
 // PS/2 receiver: turns the 11 bit frames of a PS/2 device
 // {start (0) | D0 .. D7 (LSB first) | odd parity | stop (1)}
 // into bytes. The device drives the clock (10 .. 16.7 kHz) and changes the data while the clock is
@@ -17,6 +18,8 @@ import dino_pkg::*;
 //   o_ps2_valid      ... and it was correct (start, stop, parity); o_ps2_data / o_ps2_id changed
 //   o_ps2_id         counts the correct frames (wraps)
 //   o_ps2_data       the last correct byte
+// =============================================================================
+    
 module ps2_keyboard_driver #(
     parameter TRCN_ID_WIDTH = 2,
     parameter CLOCK_FREQ    = CLOCK_HS,     // i_clk, Hz

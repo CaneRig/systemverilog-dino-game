@@ -1,6 +1,4 @@
 // =============================================================================
-//  obsticle_generator.sv
-//
 //  Hardware port of `ObsticleGenerator` from model.py.
 //
 //  On every game tick (i_tick):

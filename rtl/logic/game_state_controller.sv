@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `game_state_controller.sv`
-//
 // Game state machine that switches between idle, running, paused and game-over states.
 // Reacts to button presses, and emits a session reset pulse together with the hit and pause sound triggers.
 //

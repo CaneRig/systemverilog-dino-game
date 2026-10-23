@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `sound_generator.sv`
-//
 // Generates the game sound effects as a stream of signed samples at `TARGET_FS`.
 // Each `i_play_*` pulse starts one effect, and the active effects are summed into `o_sample`.
 // `o_next` pulses once per output sample.

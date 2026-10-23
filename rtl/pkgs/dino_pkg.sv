@@ -1,6 +1,4 @@
 // =============================================================================
-//  dino_pkg.sv
-//
 //  Single package holding everything that used to live in dino_types.sv,
 //  dino_config.sv and dino_constants.sv. Those three files are now obsolete
 //  and must be removed from the source list.

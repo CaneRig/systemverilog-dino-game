@@ -1,9 +1,20 @@
 import dino_pkg::*;
 
-// Game audio: sound_generator -> audio_band_filter.
-// Each i_play_* is a one-clock pulse that (re)starts that sound. o_valid pulses once per
-// output sample (AU_SAMPLE_RATE per second); o_sample is signed Q.AU_SAMPLE_FRACT_WIDTH.
-// Latency from the sample strobe of the generator to the filtered sample: 2 clocks.
+// =============================================================================
+// Game audio: `sound_generator` -> `audio_band_filter`.
+// A one clock pulse on `i_play_press` / `i_play_hit` / `i_play_reached` / `i_play_pause` (re)starts that sound,
+// the mixed sound goes through the band-pass filter and comes out as the stream `o_sample`.
+//
+// - `o_valid` is high for one clock per sample, `SAMPLE_RATE` samples per second.
+// - `o_sample` is signed fixed point with `AU_SAMPLE_FRACT_WIDTH` fractional bits.
+// - the generator output is registered once before the filter, so `o_valid` follows the generator's strobe by 1 + `LATENCY` of `audio_band_filter` clocks.
+// - the sounds can overlap, they are simply added.
+//
+// Corner cases:
+// - `o_sample` is only meaningful while `o_valid` is high.
+// - `SAMPLE_RATE` must match the rate the filter was generated for (`scripts/gen_audio_filter.py`), otherwise the filter reports it at elaboration.
+// - while no sound plays the output is silence (0).
+// =============================================================================
 
 module game_audio #(
     parameter int SAMPLE_RATE = AU_SAMPLE_RATE

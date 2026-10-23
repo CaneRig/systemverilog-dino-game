@@ -2,6 +2,7 @@
 // Turns a screen_color into RGB. Each colour has a day and a night value and the result is blended by `i_night_level` (0 = day, max = night), 
 // so the theme fades instead of switching. One clock of latency; blank (black) while `i_valid` is low.
 // =============================================================================
+
 module color_picker
     import dino_pkg::*;
 (

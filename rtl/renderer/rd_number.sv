@@ -1,8 +1,6 @@
 import dino_pkg::*;
 
 // =============================================================================
-// `rd_number.sv`
-//
 // Renders an unsigned number as a fixed row of `DIGIT_COUNT` decimal digits starting at `ANCHOR_X`, `ANCHOR_Y`.
 // Digits are spaced by `DIGIT_SPACING` pixels and drawn in `TARGET_COLOR`.
 //

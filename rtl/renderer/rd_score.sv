@@ -1,7 +1,21 @@
 import dino_pkg::*;
 import animaiton_keys::*;
 
-// Draws "HI <hiscore> <score>" in the top right corner.
+// =============================================================================
+// Score line renderer: draws `HI <i_hiscore> <i_score>` in the top right corner of the screen, in `TARGET_COLOR`.
+// The pixel `(i_px, i_py)` is asked for and the answer (`o_color` / `o_trnsp`) comes one clock later.
+//
+// - "HI" is two glyphs, each number is `DIGIT_COUNT` (4) digits of `rd_number`, one glyph cell is `GLYPH_STEP` pixels wide.
+// - the line is placed `MARGIN` pixels from the right and top edges, the origin x is limited so that every glyph origin stays inside the range `texture_controller` accepts.
+// - the three groups never overlap, the score wins over the hiscore, the hiscore over "HI".
+// - `o_valid` is high when all the parts are valid.
+//
+// Corner cases:
+// - a value above `10**DIGIT_COUNT - 1` (9999) is shown as 9999.
+// - leading zeros are not removed, a number always occupies all its digits.
+// - an assertion fires at elaboration if `SCORE_WIDTH` does not match `DIGIT_COUNT`.
+// =============================================================================
+
 module rd_score #(
     parameter screen_color TARGET_COLOR = SCREEN_COLOR_FG
 ) (
