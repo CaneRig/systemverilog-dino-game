@@ -25,12 +25,9 @@ module dut #(
     input  logic [COLLIDER_WIDTH-1:0]              i_second,
     output logic                                   o_collide,
 
-    // ---- pivot_collider --------------------------------------------------
-    input  logic [COORD_WIDTH-1:0]                 i_x,
-    input  logic [COORD_WIDTH-1:0]                 i_y,
-    input  logic [COORD_WIDTH-1:0]                 i_w,
-    input  logic [COORD_WIDTH-1:0]                 i_h,
-    output logic [COLLIDER_WIDTH-1:0]              o_collision,
+    // ---- rect_t layout probe: a constant rect_t with four distinguishable fields, so the
+    //      testbench learns the field order of the package type
+    output logic [COLLIDER_WIDTH-1:0]              o_rect_probe,
 
     // ---- add_saturation, parameterised instance --------------------------
     input  logic [ADD_WIDTH-1:0]                   i_a,
@@ -76,13 +73,11 @@ module dut #(
         .o_collide (o_collide)
     );
 
-    pivot_collider u_pivot (
-        .i_x         (i_x),
-        .i_y         (i_y),
-        .i_w         (i_w),
-        .i_h         (i_h),
-        .o_collision (o_collision)
-    );
+
+    rect_t rect_probe;
+    assign rect_probe   = '{min_x: COORD_WIDTH'(1), min_y: COORD_WIDTH'(2),
+                            max_x: COORD_WIDTH'(4), max_y: COORD_WIDTH'(8)};
+    assign o_rect_probe = rect_probe;
 
     add_saturation #(
         .WIDTH     (ADD_WIDTH),

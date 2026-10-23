@@ -13,6 +13,7 @@ import dino_pkg::*;
 // Corner cases:
 // - reset sets `speed = INITIAL_SPEED`, `y = 0`, `v = 0`, state `DINO_RUN`
 // - landing clamps `y` / `v` to zero
+// - the max corner of `o_collision` saturates at `COORD_MAX` instead of wrapping
 // =============================================================================
 
 module dino_controller
@@ -223,11 +224,11 @@ module dino_controller
     always_ff @( posedge i_clk ) begin
         if(i_rst | ~ducking) begin // standing dino
             dino_height  <= DIM_DINO_STANDING.height;
-				dino_width	 <= DIM_DINO_STANDING.width;
+            dino_width	 <= DIM_DINO_STANDING.width;
             dino_texture <= TEX_DINO_RUN;
         end else begin // laying dino
             dino_height  <= DIM_DINO_DUCK.height;
-				dino_width	 <= DIM_DINO_DUCK.width;
+            dino_width	 <= DIM_DINO_DUCK.width;
             dino_texture <= TEX_DINO_DUCK;
         end
     end
@@ -235,14 +236,24 @@ module dino_controller
     // ----------------------------------------------------------------- //
     // Setup collision box
     // ----------------------------------------------------------------- //
-    pivot_collider u_coll_gen (
-        .i_x(DINO_X_POS),
-        .i_y(y),
-        .i_w(dino_width),
-        .i_h(dino_height),
+    // The box is the bottom-left corner (DINO_X_POS, y) plus the size of the current pose. One extra
+    // bit keeps the sums from wrapping, the max corner saturates at COORD_MAX.
+    localparam logic [COORD_WIDTH-1: 0] COORD_MAX = '1;
 
-        .o_collision(o_collision)
-    );
+    rect_t                collision_box;
+    logic [COORD_WIDTH:0] box_max_x, box_max_y;
+
+    always_comb begin
+        box_max_x = {1'b0, DINO_X_POS} + {1'b0, dino_width};
+        box_max_y = {1'b0, y}          + {1'b0, dino_height};
+
+        collision_box.min_x = DINO_X_POS;
+        collision_box.min_y = y;
+        collision_box.max_x = box_max_x[COORD_WIDTH] ? COORD_MAX : box_max_x[COORD_WIDTH-1: 0];
+        collision_box.max_y = box_max_y[COORD_WIDTH] ? COORD_MAX : box_max_y[COORD_WIDTH-1: 0];
+    end
+
+    assign o_collision = collision_box;
 
     // ----------------------------------------------------------------- //
     // Setup renderer

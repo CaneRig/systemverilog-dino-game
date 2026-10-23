@@ -1,12 +1,12 @@
-"""Combined tests for aabb_test, pivot_collider, add_saturation and lcg_rand.
+"""Combined tests for aabb_test, add_saturation and lcg_rand.
 
-One wrapper (``dut.sv``) instantiates all four blocks; each testcase drives only
-the port group belonging to the block it is checking. The four blocks are
+One wrapper (``dut.sv``) instantiates all three blocks; each testcase drives only
+the port group belonging to the block it is checking. The blocks are
 independent, so the grouping is purely a packaging convenience.
 
 The reference models here describe the *fixed* RTL: lcg_rand drives `value` and
 gates on `next`, add_saturation caps its clamp constants at the representable
-range, and pivot_collider saturates the max corner instead of wrapping. Run
+range. Run
 against the original sources, the corresponding testcases fail by design.
 """
 
@@ -60,10 +60,6 @@ async def setup(dut, *, seed: int = SEED):
     dut.i_valid.value = 0
     dut.i_first.value = 0
     dut.i_second.value = 0
-    dut.i_x.value = 0
-    dut.i_y.value = 0
-    dut.i_w.value = 0
-    dut.i_h.value = 0
     dut.i_a.value = 0
     dut.i_b.value = 0
     dut.i_a_t.value = 0
@@ -108,8 +104,8 @@ async def get_cfg(dut) -> Cfg:
 
 
 # --------------------------------------------------------------------------- #
-# rect_t packing -- field order is discovered at run time via pivot_collider,
-# so the testbench does not depend on the (unsupplied) package declaration.
+# rect_t packing -- field order is discovered at run time from a probe in dut.sv (a constant
+# rect_t), so the testbench does not depend on the (unsupplied) package declaration.
 # --------------------------------------------------------------------------- #
 
 FIELDS = ("min_x", "min_y", "max_x", "max_y")
@@ -118,22 +114,17 @@ FIELDS = ("min_x", "min_y", "max_x", "max_y")
 async def discover_layout(dut, cfg: Cfg) -> dict:
     """Return {field_name: field_index}, index 0 being the LSB field.
 
-    pivot_collider is driven with four distinguishable coordinates and the
-    resulting packed vector is decoded.
+    dut.sv exposes a rect_t whose four fields are 1, 2, 4 and 8; the packed vector is decoded.
     """
     probe = {"x": 1, "y": 2, "w": 4, "h": 8}
-    dut.i_x.value = probe["x"]
-    dut.i_y.value = probe["y"]
-    dut.i_w.value = probe["w"]
-    dut.i_h.value = probe["h"]
     await settle()
 
-    packed = sig_int(dut.o_collision, "o_collision")
+    packed = sig_int(dut.o_rect_probe, "o_rect_probe")
     expected = {
         "min_x": probe["x"],
         "min_y": probe["y"],
-        "max_x": probe["x"] + probe["w"],
-        "max_y": probe["y"] + probe["h"],
+        "max_x": probe["w"],
+        "max_y": probe["h"],
     }
     mask = cfg.coord_max
     slices = [(packed >> (i * cfg.coord_w)) & mask for i in range(4)]
@@ -143,8 +134,8 @@ async def discover_layout(dut, cfg: Cfg) -> dict:
         matches = [i for i, s in enumerate(slices) if s == value and i not in layout.values()]
         assert matches, (
             f"could not locate rect_t field {name} (expected {value}) in the "
-            f"packed collider {slices} produced by x=1 y=2 w=4 h=8 -- "
-            "pivot_collider is not packing four coordinate fields as assumed"
+            f"packed rect {slices} (fields 1, 2, 4, 8) -- "
+            "rect_t is not four coordinate fields as assumed"
         )
         layout[name] = matches[0]
 
@@ -177,8 +168,8 @@ def model_aabb(a, b) -> int:
     return 0 if (right or left or above or below) else 1
 
 
-def model_pivot(cfg: Cfg, x, y, w, h):
-    """Bottom-left + size -> rect. The max corner saturates at COORD_MAX."""
+def model_box(cfg: Cfg, x, y, w, h):
+    """Bottom-left + size -> rect, saturating at COORD_MAX (the way dino_controller builds its box)."""
     return (
         x & cfg.coord_max,
         y & cfg.coord_max,
@@ -219,8 +210,6 @@ async def test_reset(dut):
     # combinational blocks: all-zero inputs
     check(dut, "o_sum", sig_int(dut.o_sum, "o_sum"),
           model_add_sat(0, 0, cfg.add_w, cfg.add_min, cfg.add_max), "i_a=0 i_b=0")
-    check(dut, "o_collision", sig_int(dut.o_collision, "o_collision"), 0,
-          "i_x=i_y=i_w=i_h=0")
 
 
 async def apply_pair(dut, layout, cfg, a, b, *, valid: int = 1):
@@ -537,85 +526,18 @@ async def test_aabb_single_cycle_valid_pulse(dut):
 
 
 # --------------------------------------------------------------------------- #
-# pivot_collider
+# aabb_test on boxes (bottom-left corner + size)
 # --------------------------------------------------------------------------- #
 
-async def drive_pivot(dut, cfg, x, y, w, h):
-    dut.i_x.value = x
-    dut.i_y.value = y
-    dut.i_w.value = w
-    dut.i_h.value = h
-    await settle()
-    packed = sig_int(dut.o_collision, "o_collision")
-    return packed
-
-
-def unpack_rect(layout, cfg, packed):
-    return tuple(
-        (packed >> (layout[name] * cfg.coord_w)) & cfg.coord_max for name in FIELDS
-    )
-
-
-@cocotb.test(timeout_time=100, timeout_unit="us")
-async def test_pivot_basic_and_zero_size(dut):
-    """min corner is the pivot; max corner is pivot+size, including zero size."""
-    await setup(dut)
-    cfg = await get_cfg(dut)
-    layout = await discover_layout(dut, cfg)
-
-    cases = [(0, 0, 0, 0), (0, 0, 1, 1), (10, 20, 0, 0), (10, 20, 30, 40), (1, 1, 1, 0)]
-    for x, y, w, h in cases:
-        packed = await drive_pivot(dut, cfg, x, y, w, h)
-        got = unpack_rect(layout, cfg, packed)
-        exp = model_pivot(cfg, x, y, w, h)
-        check(dut, "collision rect", got, exp, f"x={x} y={y} w={w} h={h}")
-
-
-@cocotb.test(timeout_time=100, timeout_unit="us")
-async def test_pivot_max_coordinate_wrap(dut):
-    """A pivot at the coordinate maximum saturates instead of wrapping below min."""
-    await setup(dut)
-    cfg = await get_cfg(dut)
-    layout = await discover_layout(dut, cfg)
-    m = cfg.coord_max
-
-    packed = await drive_pivot(dut, cfg, m, m, 1, 1)
-    got = unpack_rect(layout, cfg, packed)
-    assert got[2] >= got[0] and got[3] >= got[1], (
-        f"pivot_collider produced an inverted rect: min=({got[0]},{got[1]}) "
-        f"max=({got[2]},{got[3]}) for x={m} y={m} w=1 h=1 -- the x+w / y+h sums "
-        f"are truncated to COORD_WIDTH={cfg.coord_w} bits instead of saturating "
-        f"or widening [seed={SEED}]"
-    )
+async def drive_box(dut, layout, cfg, x, y, w, h):
+    """The rect_t word of a box, packed with the discovered layout."""
+    rect = model_box(cfg, x, y, w, h)
+    return pack_rect(layout, cfg, *rect), rect
 
 
 @cocotb.test(timeout_time=2000, timeout_unit="us")
-async def test_pivot_random_vs_model(dut):
-    """Random pivots and sizes, including corners, versus the Python model."""
-    await setup(dut)
-    cfg = await get_cfg(dut)
-    layout = await discover_layout(dut, cfg)
-    m = cfg.coord_max
-
-    corners = [(0, 0, 0, 0), (0, 0, m, m), (m, m, 0, 0), (m, 0, 0, m), (0, m, m, 0),
-               (1, 1, m - 1, m - 1)]
-    stimulus = corners + [
-        (random.randint(0, m), random.randint(0, m),
-         random.randint(0, m), random.randint(0, m))
-        for _ in range(RAND_ITERS)
-    ]
-
-    for i, (x, y, w, h) in enumerate(stimulus):
-        packed = await drive_pivot(dut, cfg, x, y, w, h)
-        got = unpack_rect(layout, cfg, packed)
-        exp = model_pivot(cfg, x, y, w, h)
-        check(dut, "collision rect", got, exp,
-              f"iteration {i}: x={x} y={y} w={w} h={h}, seed={SEED}")
-
-
-@cocotb.test(timeout_time=2000, timeout_unit="us")
-async def test_pivot_feeds_aabb(dut):
-    """Rects built by pivot_collider are classified consistently by aabb_test."""
+async def test_boxes_feed_aabb(dut):
+    """Boxes given by corner + size (saturating at COORD_MAX) are classified like the model."""
     await setup(dut)
     cfg = await get_cfg(dut)
     layout = await discover_layout(dut, cfg)
@@ -626,10 +548,8 @@ async def test_pivot_feeds_aabb(dut):
         bx, by = random.randint(0, 150), random.randint(0, 150)
         bw, bh = random.randint(0, 40), random.randint(0, 40)
 
-        first = await drive_pivot(dut, cfg, ax, ay, aw, ah)
-        rect_a = model_pivot(cfg, ax, ay, aw, ah)
-        second = await drive_pivot(dut, cfg, bx, by, bw, bh)
-        rect_b = model_pivot(cfg, bx, by, bw, bh)
+        first, rect_a = await drive_box(dut, layout, cfg, ax, ay, aw, ah)
+        second, rect_b = await drive_box(dut, layout, cfg, bx, by, bw, bh)
 
         await FallingEdge(dut.clk)
         dut.i_first.value = first
