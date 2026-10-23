@@ -26,7 +26,7 @@ from decode import (
 )
 
 # --- layout ----------------------------------------------------------------- #
-SCALE = 3
+SCALE = 1
 # SCREEN_WIDTH already includes NO_RENDER_X_BORDERS, so the whole coordinate
 # space is drawn -- border strip included -- and nothing is clipped or shifted.
 # Renderer and collider boxes therefore share one coordinate system on screen.

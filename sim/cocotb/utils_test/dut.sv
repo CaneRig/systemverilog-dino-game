@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-// Single wrapper holding all four DUTs. They are independent blocks with no
+// Single wrapper holding all the DUTs. They are independent blocks with no
 // connections between them; the testbench exercises one group of ports at a
 // time. Only wiring and constant exposure live here -- no behaviour.
 
@@ -43,6 +43,12 @@ module dut #(
     input  logic                                   next,
     output logic [31:0]                            o_lcg_value,  // module output port
     output logic [31:0]                            o_lcg_seed,   // internal state (XMR)
+
+    // ---- delayer: five instances on the same input, delays 0, 1, 2, 5 and 3 (with RESET_DATA = 0xA5) -----
+    input  logic                                   dl_valid,
+    input  logic [7:0]                             dl_data,
+    output logic                                   dl_v0, dl_v1, dl_v2, dl_v5, dl_v3r,
+    output logic [7:0]                             dl_d0, dl_d1, dl_d2, dl_d5, dl_d3r,
 
     // ---- elaboration constants, so the testbench needs no hard-coded widths
     output logic [7:0]                             o_coord_width,
@@ -115,5 +121,17 @@ module dut #(
     // lcg_rand never drives `value`, so the state is read out hierarchically
     // to allow the sequence itself to be checked despite the broken port.
     assign o_lcg_seed = u_lcg.seed;
+
+    // ---- delayer ---------------------------------------------------------
+    delayer #(.CLOCKS(0), .WIDTH(8)) u_dl0 (
+        .i_clk(clk), .i_rst(rst), .i_valid(dl_valid), .i_data(dl_data), .o_valid(dl_v0), .o_data(dl_d0));
+    delayer #(.CLOCKS(1), .WIDTH(8)) u_dl1 (
+        .i_clk(clk), .i_rst(rst), .i_valid(dl_valid), .i_data(dl_data), .o_valid(dl_v1), .o_data(dl_d1));
+    delayer #(.CLOCKS(2), .WIDTH(8)) u_dl2 (
+        .i_clk(clk), .i_rst(rst), .i_valid(dl_valid), .i_data(dl_data), .o_valid(dl_v2), .o_data(dl_d2));
+    delayer #(.CLOCKS(5), .WIDTH(8)) u_dl5 (
+        .i_clk(clk), .i_rst(rst), .i_valid(dl_valid), .i_data(dl_data), .o_valid(dl_v5), .o_data(dl_d5));
+    delayer #(.CLOCKS(3), .WIDTH(8), .RESET_DATA(8'hA5)) u_dl3r (
+        .i_clk(clk), .i_rst(rst), .i_valid(dl_valid), .i_data(dl_data), .o_valid(dl_v3r), .o_data(dl_d3r));
 
 endmodule

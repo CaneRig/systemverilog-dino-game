@@ -22,7 +22,11 @@ module dut (
 
     // internal state exposed for white-box checks
     output logic [OBSTICLE_COUNT-1:0]                collided_out,
-    output logic                                     is_collided_out
+    output logic                                     is_collided_out,
+
+    // dino_pkg constants, so the testbench needs no copy of them
+    output logic [7:0]                               dbg_coord_width,
+    output logic [7:0]                               dbg_obstacle_count
 );
 
     // ---- unpack -----------------------------------------------------------
@@ -51,5 +55,8 @@ module dut (
     // ---- internal taps ----------------------------------------------------
     assign collided_out    = u_collision_tester.collided;
     assign is_collided_out = u_collision_tester.is_collided;
+
+    assign dbg_coord_width    = 8'(COORD_WIDTH);
+    assign dbg_obstacle_count = 8'(OBSTICLE_COUNT);
 
 endmodule

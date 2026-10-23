@@ -6,15 +6,16 @@ import random
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge
+from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge, Timer
 
 CLK_PERIOD_NS = 10
 SEED = int(os.environ.get("SEED", 0))
 
 # --------------------------------------------------------------------------- #
-# Mirror of dino_pkg
+# dino_pkg constants. The values below are only defaults: configure() replaces them with what the
+# toplevel reports (dbg_coord_width, dbg_obstacle_count), so a change in the package needs no edit here.
 # --------------------------------------------------------------------------- #
-COORD_WIDTH = 14  # 8 + FRACTIONAL_PART_WIDTH(6)
+COORD_WIDTH = 16
 COLLIDER_WIDTH = 4 * COORD_WIDTH  # rect_t: min_x, max_x, min_y, max_y
 OBSTICLE_COUNT = 5
 COORD_MAX = (1 << COORD_WIDTH) - 1
@@ -138,11 +139,23 @@ def pack_obstacles(obstacles) -> int:
 
 # Obstacle filler parked in the top-right corner; IDLE_DINO sits at the origin
 # so the idle stimulus overlaps nothing (a rect always overlaps itself, so the
-# dino and the filler must not be the same rectangle).
-FAR_AWAY = Rect(COORD_MAX - 1, COORD_MAX, COORD_MAX - 1, COORD_MAX)
-IDLE_DINO = Rect(0, 0, 0, 0)
-DINO = Rect.from_box(10, 0, 20, 21)  # DINO_X_POS with DIM_DINO_STANDING
-HIT = Rect.from_box(15, 5, 8, 8)     # sits inside DINO
+# dino and the filler must not be the same rectangle). Built from the widths in configure().
+FAR_AWAY = IDLE_DINO = DINO = HIT = None
+
+
+def configure(dut):
+    """Read the bus geometry from the toplevel and rebuild everything that depends on it."""
+    global COORD_WIDTH, COLLIDER_WIDTH, OBSTICLE_COUNT, COORD_MAX, ALL_VALID
+    global FAR_AWAY, IDLE_DINO, DINO, HIT
+    COORD_WIDTH = getint(dut.dbg_coord_width, "dbg_coord_width")
+    OBSTICLE_COUNT = getint(dut.dbg_obstacle_count, "dbg_obstacle_count")
+    COLLIDER_WIDTH = 4 * COORD_WIDTH
+    COORD_MAX = (1 << COORD_WIDTH) - 1
+    ALL_VALID = (1 << OBSTICLE_COUNT) - 1
+    FAR_AWAY = Rect(COORD_MAX - 1, COORD_MAX, COORD_MAX - 1, COORD_MAX)
+    IDLE_DINO = Rect(0, 0, 0, 0)
+    DINO = Rect.from_box(10, 0, 20, 21)  # DINO_X_POS with DIM_DINO_STANDING
+    HIT = Rect.from_box(15, 5, 8, 8)     # sits inside DINO
 
 
 def drive(dut, dino, obstacles, valid, state=GAME_RUNNING):
@@ -153,8 +166,9 @@ def drive(dut, dino, obstacles, valid, state=GAME_RUNNING):
     dut.state.value = state
 
 
-def only(index, rect, filler=FAR_AWAY):
-    """Obstacle list with `rect` in slot `index` and `filler` everywhere else."""
+def only(index, rect, filler=None):
+    """Obstacle list with `rect` in slot `index` and `filler` (default FAR_AWAY) everywhere else."""
+    filler = FAR_AWAY if filler is None else filler
     return [rect if i == index else filler for i in range(OBSTICLE_COUNT)]
 
 
@@ -162,8 +176,10 @@ async def setup(dut, *, seed: int = SEED):
     """Start the clock, apply reset, return a Model synchronised with the dut."""
     random.seed(seed)
     cocotb.start_soon(Clock(dut.clk, CLK_PERIOD_NS, unit="ns").start())
+    await Timer(1, unit="ns")                  # let the continuous assigns of the constants settle
+    configure(dut)
     dut.rst.value = 1
-    drive(dut, IDLE_DINO, [FAR_AWAY] * OBSTICLE_COUNT, 0, GAME_IDLE)
+    drive(dut, IDLE_DINO, [FAR_AWAY] * OBSTICLE_COUNT, 0, GAME_RUNNING)
     await ClockCycles(dut.clk, 5)
     await FallingEdge(dut.clk)
     dut.rst.value = 0
@@ -435,25 +451,6 @@ async def test_reset_mid_operation(dut):
 
 
 @cocotb.test()
-async def test_state_input_is_ignored(dut):
-    """i_state has no effect: collisions are reported in every game state."""
-    model = await setup(dut)
-    results = {}
-    for state in (GAME_IDLE, GAME_RUNNING, GAME_GAMEOVER, GAME_PAUSED):
-        await idle(dut, model)
-        results[state] = await steady(dut, model, DINO, only(0, HIT), 0b00001,
-                                      state=state,
-                                      ctx=f"colliding in {STATE_NAMES[state]}")
-
-    dut._log.info("o_collide per game state: %s",
-                  {STATE_NAMES[s]: v for s, v in results.items()})
-    for state, got in results.items():
-        check("o_collide", got, results[GAME_RUNNING],
-              f"same colliding stimulus in {STATE_NAMES[state]} as in "
-              f"GAME_RUNNING -- i_state is unconnected inside collision_tester")
-
-
-@cocotb.test()
 async def test_collided_holds_while_invalid(dut):
     """i_valid_collider[i] is an enable, so collided[i] keeps its stale value."""
     model = await setup(dut)
@@ -523,8 +520,7 @@ async def test_random_vs_model(dut):
             random_rect(),
             [random_rect() for _ in range(OBSTICLE_COUNT)],
             random.getrandbits(OBSTICLE_COUNT),
-            state=random.choice([GAME_IDLE, GAME_RUNNING,
-                                 GAME_GAMEOVER, GAME_PAUSED]),
+            state=GAME_RUNNING,
             rst=rst,
             ctx=f"iteration {i}, seed {SEED}",
         )

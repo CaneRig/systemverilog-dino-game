@@ -1,6 +1,6 @@
-"""Combined tests for aabb_test, add_saturation and lcg_rand.
+"""Combined tests for aabb_test, add_saturation, lcg_rand and delayer.
 
-One wrapper (``dut.sv``) instantiates all three blocks; each testcase drives only
+One wrapper (``dut.sv``) instantiates all the blocks; each testcase drives only
 the port group belonging to the block it is checking. The blocks are
 independent, so the grouping is purely a packaging convenience.
 
@@ -65,6 +65,8 @@ async def setup(dut, *, seed: int = SEED):
     dut.i_a_t.value = 0
     dut.i_b_t.value = 0
     dut.next.value = 0
+    dut.dl_valid.value = 0
+    dut.dl_data.value = 0
 
     await ClockCycles(dut.clk, 5)
     await FallingEdge(dut.clk)
@@ -836,3 +838,105 @@ async def test_lcg_reset_mid_operation_restarts_sequence(dut):
     check(dut, "lcg sequence after reset", second, first,
           "the 10 states following reset must match the 10 states following the "
           f"first reset (INIT={cfg.lcg_init})")
+
+
+# --------------------------------------------------------------------------- #
+# delayer: i_valid / i_data come out CLOCKS clocks later (CLOCKS = 0 is wires)
+# --------------------------------------------------------------------------- #
+
+# instance name -> CLOCKS (the "3r" one also has RESET_DATA = 0xA5)
+DELAYS = {"0": 0, "1": 1, "2": 2, "5": 5, "3r": 3}
+
+
+def dl_out(dut, name):
+    """(valid, data) at the output of the delayer instance `name`."""
+    return (sig_int(getattr(dut, f"dl_v{name}"), f"dl_v{name}"),
+            sig_int(getattr(dut, f"dl_d{name}"), f"dl_d{name}"))
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_delayer_reset_values(dut):
+    """Held in reset, every delayer shows valid 0 and data 0 (RESET_DATA, 0xA5, for the one that has it),
+    whatever is at its input."""
+    await setup(dut)
+    await FallingEdge(dut.clk)
+    dut.rst.value = 1
+    dut.dl_valid.value = 1
+    dut.dl_data.value = 0x77
+    await ClockCycles(dut.clk, 8)
+    await FallingEdge(dut.clk)
+    for name, k in DELAYS.items():
+        if k == 0:
+            continue                                    # wires
+        exp = (0, 0xA5 if name == "3r" else 0)
+        check(dut, f"delayer {k}", dl_out(dut, name), exp, "in reset with input (1, 0x77)")
+    dut.rst.value = 0
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_delayer_single_sample(dut):
+    """One valid sample, sent once, shows up at every output exactly CLOCKS clocks later and nowhere else."""
+    await setup(dut)
+    seen = {name: [] for name in DELAYS}
+    for t in range(20):
+        dut.dl_valid.value = 1 if t == 3 else 0
+        dut.dl_data.value = 0x3C if t == 3 else 0
+        await FallingEdge(dut.clk)
+        for name in DELAYS:
+            if dl_out(dut, name)[0]:
+                seen[name].append(t)
+    # an input is set right after a falling edge and read at a later one: CLOCKS clocks later is CLOCKS - 1
+    # iterations on (a wire is read in the iteration of the input itself)
+    for name, k in DELAYS.items():
+        check(dut, f"delayer {k}: clocks with valid", seen[name], [3 + max(k - 1, 0)], "one sample at iteration 3")
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_delayer_back_to_back_stream(dut):
+    """800 random (valid, data) samples, one per clock: every output is the input CLOCKS clocks ago."""
+    await setup(dut)
+    rnd = random.Random(SEED)
+    sent = []
+    for t in range(808):
+        v, d = (rnd.randint(0, 1), rnd.randint(0, 255)) if t < 800 else (0, 0)
+        dut.dl_valid.value = v
+        dut.dl_data.value = d
+        sent.append((v, d))
+        await FallingEdge(dut.clk)
+        for name, k in DELAYS.items():
+            if k == 0 or t - (k - 1) < 0:
+                continue                                # a wire: checked in test_delayer_zero_delay_is_wires
+            check(dut, f"delayer {k}", dl_out(dut, name), sent[t - (k - 1)],
+                  f"clock {t}, the input of iteration {t - (k - 1)}, seed {SEED}")
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_delayer_zero_delay_is_wires(dut):
+    """CLOCKS = 0 passes the input straight through, without a clock."""
+    await setup(dut)
+    for v, d in ((1, 0x12), (0, 0xFE), (1, 0x01)):
+        dut.dl_valid.value = v
+        dut.dl_data.value = d
+        await settle()
+        check(dut, "delayer 0", dl_out(dut, "0"), (v, d), "no clock in between")
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_delayer_reset_in_the_middle(dut):
+    """A reset clears the samples in flight: nothing that was sent before it comes out after it."""
+    await setup(dut)
+    dut.dl_valid.value = 1
+    dut.dl_data.value = 0x55
+    await ClockCycles(dut.clk, 10)
+    await FallingEdge(dut.clk)
+    dut.rst.value = 1
+    dut.dl_valid.value = 0
+    await ClockCycles(dut.clk, 2)
+    await FallingEdge(dut.clk)
+    dut.rst.value = 0
+    for t in range(8):
+        await FallingEdge(dut.clk)
+        for name, k in DELAYS.items():
+            if k:
+                check(dut, f"delayer {k} valid", dl_out(dut, name)[0], 0,
+                      f"{t + 1} clocks after the reset: a sample from before it came out")
