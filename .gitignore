@@ -12,3 +12,10 @@ sim/results
 sim/cocotb/texture_visualizer/dut.sv
 sim/cocotb/texture_visualizer/modules.json
 sim/cocotb/texture_visualizer/test.json
+
+# synthesis
+synth/*/.qsys*
+synth/*/db
+synth/*/incremental_db
+synth/*/*_tmp
+synth/*/output_files

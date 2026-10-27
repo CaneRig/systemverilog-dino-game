@@ -23,7 +23,7 @@ module sync_debouncer #(
     localparam DEPTH = (DEBOUNCE_TICKS > 0) ? $clog2(DEBOUNCE_TICKS + 1) : 1;   // holds DEBOUNCE_TICKS
     genvar b_cnt;
 
-    generate;
+    generate
         for(b_cnt = 0; b_cnt < WIDTH; b_cnt+=1) begin: gen_sync_deb
             // ----------------------------------------------------------------- //
             // io
