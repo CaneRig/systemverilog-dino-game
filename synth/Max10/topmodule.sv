@@ -1,87 +1,43 @@
-import dino_pkg::*;
+module board_specific_top (
+    input         MAX10_CLK1_50,
 
-// =============================================================================
-// An topmodule for the Altera De Max10 Lite board
-// =============================================================================
+    input  [1 :0] i_KEY,
+    input  [9 :0] i_SW,
+    output [9 :0] o_LEDR,
 
-module topmodule(
-    input clk,
-    input rst,
+    output        o_VGA_HS,
+    output        o_VGA_VS,
+    output [3 :0] o_VGA_R,
+    output [3 :0] o_VGA_G,
+    output [3 :0] o_VGA_B,
 
-    // Keyboard
-    input i_ps2_clk,
-    input i_ps2_data,
-
-    // Video out
-    output[COLOR_DEPTH-1: 0] o_vga_r,
-    output[COLOR_DEPTH-1: 0] o_vga_g,
-    output[COLOR_DEPTH-1: 0] o_vga_b,
-    output                   o_vga_hs,
-    output                   o_vga_vs,
-	 
-    // Audio out
-    output o_au_sample
+    inout  [35:0] io_GPIO
 );
-
-    localparam COLOR_DEPTH = 4;
-
     // ----------------------------------------------------------------- //
-    // Setup clock divider
-    // The initial clock of the DE10MaxLite is 50MHz, while game requires `CLOCK_HS`=25.125MHz
+    // Key bindings
     // ----------------------------------------------------------------- //
 
-    logic pll_clk;
-	 
-    pll u_pll(
-        .inclk0 (  clk    ),
-        .areset ( ~rst    ),
-    
-        .c0     ( pll_clk )
-    );
+    localparam KEY_RST = 0;
+
+    localparam GPIO_PS2_CLK  = 0;
+    localparam GPIO_PS2_DATA = 1;
+    localparam GPIO_AU_PWM   = 10;
 
     // ----------------------------------------------------------------- //
-    // Game logic
+    // Topmodule instantiation
     // ----------------------------------------------------------------- //
 
-    logic key_duck, key_jump, key_pause;
-    logic au_sample_valid;
-    logic[AU_SAMPLE_WIDTH-1: 0] au_sample;
-	 
-    game u_game (
-        .i_clk          ( pll_clk         ),
-        .i_rst          ( rst             ),
-        .i_jump         ( key_jump        ),
-        .i_duck         ( key_duck        ),
-        .i_pause        ( key_pause       ),
-
-        .o_r            ( o_vga_r         ),
-        .o_g            ( o_vga_g         ),
-        .o_b            ( o_vga_b         ),
-        .o_hs           ( o_vga_hs        ),
-        .o_vs           ( o_vga_vs        ),
-
-        .o_sample_valid ( au_sample_valid ),
-        .o_sample       ( au_sample       )
-    );
-	 
-
-    // ----------------------------------------------------------------- //
-    // Peripherals, i.e. audio pwm output, ps/2 keyboard 
-    // ----------------------------------------------------------------- //
-     
-    peripherals u_peripherals (
-        .i_clk        ( pll_clk     ),
-        .i_rst        ( rst         ),
-
-        .i_ps2_clk    ( i_ps2_clk   ),
-        .i_ps2_data   ( i_ps2_data  ),
-
-        .o_key_jump   ( key_jump    ),
-        .o_key_duck   ( key_duck    ),
-        .o_key_pause  ( key_pause   ),
-
-        .i_au_sample  ( au_sample   ),
-        .o_au_sample  ( o_au_sample )        
+    game_top u_top (
+        .i_clk          ( MAX10_CLK1_50           ),
+        .i_rst          ( ~i_KEY[KEY_RST]         ), // keys are inverted
+        .i_ps2_clk      ( io_GPIO[GPIO_PS2_CLK  ] ),
+        .i_ps2_data     ( io_GPIO[GPIO_PS2_DATA ] ),
+        .o_vga_r        ( o_VGA_R                 ),
+        .o_vga_g        ( o_VGA_G                 ),
+        .o_vga_b        ( o_VGA_B                 ),
+        .o_vga_hs       ( o_VGA_HS                ),
+        .o_vga_vs       ( o_vga_vs                ),
+        .o_au_sample    ( io_GPIO[GPIO_AU_PWM]    )
     );
 
 endmodule

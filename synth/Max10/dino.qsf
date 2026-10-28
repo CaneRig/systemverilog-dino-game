@@ -49,6 +49,10 @@ set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
 set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
 set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
+set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
+set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
+set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_top.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/peripherals.sv
 set_global_assignment -name SYSTEMVERILOG_FILE topmodule.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pkgs/animaiton_keys.sv
@@ -117,8 +121,87 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_dino.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/delayer.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_renderer.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pkgs/dino_pkg.sv
-set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
-set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
-set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
 set_global_assignment -name QIP_FILE IP/pll.qip
+
+
+## Pin assignments
+# thanks to: https://github.com/yuri-panchul/basics-graphics-music/blob/main/boards/de10_lite/board_specific.qsf
+set_location_assignment PIN_P11  -to MAX10_CLK1_50
+
+set_location_assignment PIN_B8   -to i_KEY[0]
+set_location_assignment PIN_A7   -to i_KEY[1]
+
+set_location_assignment PIN_C10  -to i_SW[0]
+set_location_assignment PIN_C11  -to i_SW[1]
+set_location_assignment PIN_D12  -to i_SW[2]
+set_location_assignment PIN_C12  -to i_SW[3]
+set_location_assignment PIN_A12  -to i_SW[4]
+set_location_assignment PIN_B12  -to i_SW[5]
+set_location_assignment PIN_A13  -to i_SW[6]
+set_location_assignment PIN_A14  -to i_SW[7]
+set_location_assignment PIN_B14  -to i_SW[8]
+set_location_assignment PIN_F15  -to i_SW[9]
+
+set_location_assignment PIN_A8   -to o_LEDR[0]
+set_location_assignment PIN_A9   -to o_LEDR[1]
+set_location_assignment PIN_A10  -to o_LEDR[2]
+set_location_assignment PIN_B10  -to o_LEDR[3]
+set_location_assignment PIN_D13  -to o_LEDR[4]
+set_location_assignment PIN_C13  -to o_LEDR[5]
+set_location_assignment PIN_E14  -to o_LEDR[6]
+set_location_assignment PIN_D14  -to o_LEDR[7]
+set_location_assignment PIN_A11  -to o_LEDR[8]
+set_location_assignment PIN_B11  -to o_LEDR[9]
+
+set_location_assignment PIN_N3   -to o_VGA_HS
+set_location_assignment PIN_N1   -to o_VGA_VS
+set_location_assignment PIN_AA1  -to o_VGA_R[0]
+set_location_assignment PIN_V1   -to o_VGA_R[1]
+set_location_assignment PIN_Y2   -to o_VGA_R[2]
+set_location_assignment PIN_Y1   -to o_VGA_R[3]
+set_location_assignment PIN_W1   -to o_VGA_G[0]
+set_location_assignment PIN_T2   -to o_VGA_G[1]
+set_location_assignment PIN_R2   -to o_VGA_G[2]
+set_location_assignment PIN_R1   -to o_VGA_G[3]
+set_location_assignment PIN_P1   -to o_VGA_B[0]
+set_location_assignment PIN_T1   -to o_VGA_B[1]
+set_location_assignment PIN_P4   -to o_VGA_B[2]
+set_location_assignment PIN_N2   -to o_VGA_B[3]
+
+set_location_assignment PIN_V10  -to io_GPIO[0]
+set_location_assignment PIN_W10  -to io_GPIO[1]
+set_location_assignment PIN_V9   -to io_GPIO[2]
+set_location_assignment PIN_W9   -to io_GPIO[3]
+set_location_assignment PIN_V8   -to io_GPIO[4]
+set_location_assignment PIN_W8   -to io_GPIO[5]
+set_location_assignment PIN_V7   -to io_GPIO[6]
+set_location_assignment PIN_W7   -to io_GPIO[7]
+set_location_assignment PIN_W6   -to io_GPIO[8]
+set_location_assignment PIN_V5   -to io_GPIO[9]
+set_location_assignment PIN_W5   -to io_GPIO[10]
+set_location_assignment PIN_AA15 -to io_GPIO[11]
+set_location_assignment PIN_AA14 -to io_GPIO[12]
+set_location_assignment PIN_W13  -to io_GPIO[13]
+set_location_assignment PIN_W12  -to io_GPIO[14]
+set_location_assignment PIN_AB13 -to io_GPIO[15]
+set_location_assignment PIN_AB12 -to io_GPIO[16]
+set_location_assignment PIN_Y11  -to io_GPIO[17]
+set_location_assignment PIN_AB11 -to io_GPIO[18]
+set_location_assignment PIN_W11  -to io_GPIO[19]
+set_location_assignment PIN_AB10 -to io_GPIO[20]
+set_location_assignment PIN_AA10 -to io_GPIO[21]
+set_location_assignment PIN_AA9  -to io_GPIO[22]
+set_location_assignment PIN_Y8   -to io_GPIO[23]
+set_location_assignment PIN_AA8  -to io_GPIO[24]
+set_location_assignment PIN_Y7   -to io_GPIO[25]
+set_location_assignment PIN_AA7  -to io_GPIO[26]
+set_location_assignment PIN_Y6   -to io_GPIO[27]
+set_location_assignment PIN_AA6  -to io_GPIO[28]
+set_location_assignment PIN_Y5   -to io_GPIO[29]
+set_location_assignment PIN_AA5  -to io_GPIO[30]
+set_location_assignment PIN_Y4   -to io_GPIO[31]
+set_location_assignment PIN_AB3  -to io_GPIO[32]
+set_location_assignment PIN_Y3   -to io_GPIO[33]
+set_location_assignment PIN_AB2  -to io_GPIO[34]
+set_location_assignment PIN_AA2  -to io_GPIO[35]
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
