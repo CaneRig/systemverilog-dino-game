@@ -39,7 +39,7 @@
 
 set_global_assignment -name FAMILY "MAX 10"
 set_global_assignment -name DEVICE 10M50DAF484C7G
-set_global_assignment -name TOP_LEVEL_ENTITY topmodule
+set_global_assignment -name TOP_LEVEL_ENTITY top_ps2_test
 set_global_assignment -name ORIGINAL_QUARTUS_VERSION 21.1.1
 set_global_assignment -name PROJECT_CREATION_TIME_DATE "04:07:40  OCTOBER 27, 2026"
 set_global_assignment -name LAST_QUARTUS_VERSION "21.1.1 Lite Edition"
@@ -49,79 +49,6 @@ set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
 set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
 set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
-set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
-set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
-set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_top.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/peripherals.sv
-set_global_assignment -name SYSTEMVERILOG_FILE topmodule.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pkgs/animaiton_keys.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/collision_tester.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/aabb_test.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/add_saturation.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/lcg_rand.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/sync_debouncer.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/audio/audio_band_filter.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/game_state_controller.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/gametick_generator.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/obsticle_generator.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/audio/sound_generator.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/audio/signal_triangle_generator.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/audio/signal_square_generator.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/ps2_keyboard_driver.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/ps2_keyboard.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/points_overlay.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/color_picker.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_horizon_generator.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_number.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_obstacles.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_overlay.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_sky.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/score_counter.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/texture_controller.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_score.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_logic.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_dino_parts/tex_dino_p0.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_dino.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_number_parts/tex_number_p0.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_number.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_moon_parts/tex_moon_p0.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_moon.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_horizon_parts/tex_horizon_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_horizon_parts/tex_horizon_p0.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_horizon_parts/tex_horizon_p1.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_horizon.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero_parts/tex_ptero_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero_parts/tex_ptero_p0.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero_parts/tex_ptero_p1.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_p0.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_p1.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_p3.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_p2.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cloud_parts/tex_cloud_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cloud.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_game_over_parts/tex_game_over_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_game_over.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_paused_parts/tex_paused_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_paused.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cacti_parts/tex_cacti_p0.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cacti.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ground_parts/tex_ground_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ground.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/dino_controller.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/vga_signal_generator.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_audio.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/audio_pwm_output.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pkgs/rd_timings.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_dino.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/delayer.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_renderer.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pkgs/dino_pkg.sv
-set_global_assignment -name QIP_FILE IP/pll.qip
 
 
 ## Pin assignments
@@ -204,4 +131,79 @@ set_location_assignment PIN_AB3  -to io_GPIO[32]
 set_location_assignment PIN_Y3   -to io_GPIO[33]
 set_location_assignment PIN_AB2  -to io_GPIO[34]
 set_location_assignment PIN_AA2  -to io_GPIO[35]
+set_global_assignment -name SYSTEMVERILOG_FILE tests/top_ps2_test.sv
+set_global_assignment -name SYSTEMVERILOG_FILE tests/top_audio_test.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_top.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/peripherals.sv
+set_global_assignment -name SYSTEMVERILOG_FILE topmodule.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pkgs/animaiton_keys.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/collision_tester.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/aabb_test.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/add_saturation.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/lcg_rand.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/sync_debouncer.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/audio/audio_band_filter.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/game_state_controller.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/gametick_generator.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/obsticle_generator.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/audio/sound_generator.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/audio/signal_triangle_generator.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/audio/signal_square_generator.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/ps2_keyboard_driver.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/ps2_keyboard.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/points_overlay.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/color_picker.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_horizon_generator.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_number.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_obstacles.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_overlay.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_sky.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/score_counter.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/texture_controller.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_score.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_logic.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_dino_parts/tex_dino_p0.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_dino.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_number_parts/tex_number_p0.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_number.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_moon_parts/tex_moon_p0.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_moon.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_horizon_parts/tex_horizon_static.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_horizon_parts/tex_horizon_p0.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_horizon_parts/tex_horizon_p1.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_horizon.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero_parts/tex_ptero_static.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero_parts/tex_ptero_p0.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero_parts/tex_ptero_p1.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_static.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_p0.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_p1.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_p3.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star_parts/tex_star_p2.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cloud_parts/tex_cloud_static.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cloud.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_game_over_parts/tex_game_over_static.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_game_over.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_paused_parts/tex_paused_static.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_paused.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cacti_parts/tex_cacti_p0.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cacti.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ground_parts/tex_ground_static.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ground.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/logic/dino_controller.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/vga_signal_generator.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_audio.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/peripherals/audio_pwm_output.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pkgs/rd_timings.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/rd_dino.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/util/delayer.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_renderer.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pkgs/dino_pkg.sv
+set_global_assignment -name QIP_FILE IP/pll.qip
+set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
+set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
+set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top

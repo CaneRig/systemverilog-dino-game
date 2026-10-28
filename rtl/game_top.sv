@@ -26,20 +26,6 @@ module topmodule(
     localparam COLOR_DEPTH = 4;
 
     // ----------------------------------------------------------------- //
-    // Setup clock divider
-    // The initial clock of the DE10MaxLite is 50MHz, while game requires `CLOCK_HS`=25.125MHz
-    // ----------------------------------------------------------------- //
-
-    logic pll_clk;
-	 
-    pll u_pll(
-        .inclk0 (  i_clk  ),
-        .areset ( ~i_rst  ),
-    
-        .c0     ( pll_clk )
-    );
-
-    // ----------------------------------------------------------------- //
     // Game logic
     // ----------------------------------------------------------------- //
 
@@ -48,7 +34,7 @@ module topmodule(
     logic[AU_SAMPLE_WIDTH-1: 0] au_sample;
 	 
     game u_game (
-        .i_clk          ( pll_clk         ),
+        .i_clk          ( i_clk           ),
         .i_rst          ( i_rst           ),
         .i_jump         ( key_jump        ),
         .i_duck         ( key_duck        ),
@@ -70,7 +56,7 @@ module topmodule(
     // ----------------------------------------------------------------- //
      
     peripherals u_peripherals (
-        .i_clk        ( pll_clk     ),
+        .i_clk        ( i_clk       ),
         .i_rst        ( i_rst       ),
 
         .i_ps2_clk    ( i_ps2_clk   ),

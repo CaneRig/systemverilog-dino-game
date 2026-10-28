@@ -24,11 +24,25 @@ module board_specific_top (
     localparam GPIO_AU_PWM   = 10;
 
     // ----------------------------------------------------------------- //
+    // Clock and reset
+    // ----------------------------------------------------------------- //
+
+    logic pll_clk;
+
+    pll u_pll (
+        .inclk0 ( MAX10_CLK1_50 ),
+        .areset ( 1'b0          ),
+
+        .c0     ( pll_clk       ),
+        .locked ( pll_locked    )
+    );
+
+    // ----------------------------------------------------------------- //
     // Topmodule instantiation
     // ----------------------------------------------------------------- //
 
     game_top u_top (
-        .i_clk          ( MAX10_CLK1_50           ),
+        .i_clk          ( pll_clk                 ),
         .i_rst          ( ~i_KEY[KEY_RST]         ), // keys are inverted
         .i_ps2_clk      ( io_GPIO[GPIO_PS2_CLK  ] ),
         .i_ps2_data     ( io_GPIO[GPIO_PS2_DATA ] ),
