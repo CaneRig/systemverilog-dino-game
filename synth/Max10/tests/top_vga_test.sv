@@ -73,14 +73,11 @@ module top_vga_test (
     logic pll_clk, pll_locked;
     logic rst;
 
-    assign = 1'b1;
-
     pll u_pll (
         .inclk0 ( MAX10_CLK1_50 ),
         .areset ( 1'b0          ),
 
         .c0     ( pll_clk       )
-        // .locked ( pll_locked    )
     );
 
     assign rst = ~i_KEY[KEY_RST] | ~pll_locked; // keys are inverted

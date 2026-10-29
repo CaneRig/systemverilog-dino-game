@@ -39,7 +39,7 @@
 
 set_global_assignment -name FAMILY "MAX 10"
 set_global_assignment -name DEVICE 10M50DAF484C7G
-set_global_assignment -name TOP_LEVEL_ENTITY top_ps2_test
+set_global_assignment -name TOP_LEVEL_ENTITY top_audio_test
 set_global_assignment -name ORIGINAL_QUARTUS_VERSION 21.1.1
 set_global_assignment -name PROJECT_CREATION_TIME_DATE "04:07:40  OCTOBER 27, 2026"
 set_global_assignment -name LAST_QUARTUS_VERSION "21.1.1 Lite Edition"
@@ -131,6 +131,7 @@ set_location_assignment PIN_AB3  -to io_GPIO[32]
 set_location_assignment PIN_Y3   -to io_GPIO[33]
 set_location_assignment PIN_AB2  -to io_GPIO[34]
 set_location_assignment PIN_AA2  -to io_GPIO[35]
+set_global_assignment -name SYSTEMVERILOG_FILE tests/top_vga_test.sv
 set_global_assignment -name SYSTEMVERILOG_FILE tests/top_ps2_test.sv
 set_global_assignment -name SYSTEMVERILOG_FILE tests/top_audio_test.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/game_top.sv
