@@ -8,10 +8,11 @@ import dino_pkg::*;
 // - `i_tx` / `i_ty` are fixed point (`FRACTIONAL_PART_WIDTH` fractional bits), the fraction is dropped (floor).
 // - `hline_trnsp` bit `IMAGE_WIDTH-1` is the left-most pixel, a set bit is a transparent pixel.
 // - an opaque pixel is output as `TARGET_COLOR`, the texture carries no color of its own.
-// - the result is registered (one clock of latency, `uy` itself is combinational), `o_valid` is `i_valid` delayed by one clock.
+// - two pipeline stages (two clocks of latency): stage 1 registers the row address `uy` (and the column / bounds flag), stage 2 samples the parent's row `hline_trnsp` (returned for the registered `uy`) and registers the result. `o_valid` is `i_valid` delayed by two clocks.
 //
 // Corner cases:
 // - a pixel outside of the `IMAGE_WIDTH x IMAGE_HEIGHT` rectangle is transparent with color `SCREEN_COLOR_NONE`, `uy` is 0.
+// - `uy` is a register output now: it belongs to the pixel presented one clock earlier.
 // - the origin is a signed number, so the integer part of `i_tx` / `i_ty` is limited to `COORD_WIDTH - FRACTIONAL_PART_WIDTH` bits: an origin right of that range wraps to a negative one and the texture disappears.
 // - `o_color` / `o_trnsp` hold their values while `i_valid` is low.
 // - reset sets the output to transparent and not valid.
@@ -51,11 +52,15 @@ module texture_controller #(
     logic signed [DW-1:0] tx_int, ty_int;
     logic signed [DW-1:0] dx, dy;
 
-    logic [UX_W-1:0]      ux;
-    logic                 in_bounds;
+    // Stage 1 (coordinates -> row address), registered
+    logic [UX_W-1:0]      ux, ux_q;
+    logic [UY_W-1:0]      uy_next;
+    logic                 in_bounds, in_bounds_q;
+    logic                 valid_q;
 
-    screen_color          color_next;
-    logic                 trnsp_next;
+    // Stage 2 (row -> pixel), registered
+    logic [IMAGE_WIDTH-1:0] hline_rev;
+    logic                   pix_trnsp;
 
     always_comb begin
         tx_int    = DW'($signed(i_tx) >>> FRACTIONAL_PART_WIDTH);
@@ -68,31 +73,44 @@ module texture_controller #(
                  && (dy >= 0) && (dy < DW'(IMAGE_HEIGHT));
 
         ux        = in_bounds ? UX_W'(dx) : '0;
-        uy        = in_bounds ? UY_W'(dy) : '0;
+        uy_next   = in_bounds ? UY_W'(dy) : '0;
     end
 
-    // Sample the row the parent returned.
-    always_comb begin
-        if (!in_bounds) begin
-            color_next = SCREEN_COLOR_NONE;
-            trnsp_next = 1'b1;
+    // Stage 1: the subtract/compare ends here, `uy` comes straight from a register so the parent's LUT starts at clock edge.
+    always_ff @(posedge i_clk) begin
+        if (i_rst) begin
+            valid_q     <= 1'b0;
+            in_bounds_q <= 1'b0;
+            ux_q        <= '0;
+            uy          <= '0;
         end else begin
-            color_next = hline_trnsp[UX_W'(IMAGE_WIDTH-1) - ux] ? SCREEN_COLOR_NONE
-                                                                : TARGET_COLOR;
-            trnsp_next = hline_trnsp[UX_W'(IMAGE_WIDTH-1) - ux];
+            valid_q     <= i_valid;
+            if (i_valid) begin
+                in_bounds_q <= in_bounds;
+                ux_q        <= ux;
+                uy          <= uy_next;
+            end
         end
     end
 
+    // Left-most pixel is the MSB: reverse by wiring so the pixel select is a plain mux, with no `W-1-ux` subtract.
+    always_comb begin
+        for (int i = 0; i < IMAGE_WIDTH; i++)
+            hline_rev[i] = hline_trnsp[IMAGE_WIDTH-1-i];
+        pix_trnsp = !in_bounds_q || hline_rev[ux_q];
+    end
+
+    // Stage 2: LUT read + pixel select.
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
             o_valid <= 1'b0;
             o_color <= SCREEN_COLOR_NONE;
             o_trnsp <= 1'b1;
         end else begin
-            o_valid <= i_valid;
-            if (i_valid) begin
-                o_color <= color_next;
-                o_trnsp <= trnsp_next;
+            o_valid <= valid_q;
+            if (valid_q) begin
+                o_color <= pix_trnsp ? SCREEN_COLOR_NONE : TARGET_COLOR;
+                o_trnsp <= pix_trnsp;
             end
         end
     end
