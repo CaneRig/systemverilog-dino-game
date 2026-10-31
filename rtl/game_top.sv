@@ -4,7 +4,7 @@ import dino_pkg::*;
 // An topmodule for the Altera De Max10 Lite board
 // =============================================================================
 
-module topmodule(
+module game_top(
     input i_clk,
     input i_rst,
 

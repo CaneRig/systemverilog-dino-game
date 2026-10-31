@@ -13,7 +13,6 @@
 // A layer with a latency smaller than `RD_MAX_LATENCY` has to be delayed by `RD_MAX_LATENCY - RD_LATENCY[layer]`
 // clocks to line up with the slowest one.
 // =============================================================================
-
 package rd_timings;
 
     localparam int RD_LAYER_COUNT = 6;
@@ -27,9 +26,9 @@ package rd_timings;
     localparam int RD_OVERLAY    = 5;   // rd_overlay
 
     // pipeline latency of every layer, in clocks
-    localparam int RD_LATENCY [RD_LAYER_COUNT] = '{1, 1, 1, 1, 1, 1};
+    localparam int RD_LATENCY [RD_LAYER_COUNT] = '{3, 3, 2, 3, 2, 2};
 
     // the largest latency of all
-    localparam int RD_MAX_LATENCY = 1;
+    localparam int RD_MAX_LATENCY = 3;
 
 endpackage

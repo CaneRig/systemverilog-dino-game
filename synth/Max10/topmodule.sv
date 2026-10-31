@@ -1,4 +1,4 @@
-module board_specific_top (
+module topmodule (
     input         MAX10_CLK1_50,
 
     input  [1 :0] i_KEY,

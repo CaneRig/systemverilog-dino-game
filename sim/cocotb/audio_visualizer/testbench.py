@@ -47,13 +47,12 @@ NAMES = [f"{k}{f}" for k in KINDS for f in FREQS]
 SOUNDS = ("press", "hit", "reached", "pause")
 SOUND_SECONDS = {"press": 0.04, "hit": 0.15, "reached": 0.35, "pause": 0.1}   # as in sound_generator
 STEP_FRAC = 16                   # triangle slope precision
-FILTER_FRAC = 14                 # audio_band_filter coefficient fraction (gen_audio_filter.py --coef-frac)
-# clocks from flt_i_valid to flt_o_valid: the generated filter states it (LATENCY), it depends on the
-# adder tree's register stages (gen_audio_filter.py --reg-every)
+# clocks from flt_i_valid to flt_o_valid: the generated filter states it (LATENCY), it is one
+# register per stage (DC blocker + one per biquad)
 FILTER_LATENCY = int(re.search(r"LATENCY\s*=\s*(\d+)",
                                (HERE.parents[2] / "rtl" / "audio" / "audio_band_filter.sv").read_text()).group(1))
 GAME_AUDIO_EXTRA = 1             # game_audio registers sound_generator's o_next / o_sample once
-FILTER_JSON = HERE.parents[2] / "model" / "filter.json"
+FILTER_JSON = HERE.parents[2] / "model" / "filter_iir.json"
 
 SIM_LIMIT_US = 400_000
 
@@ -423,19 +422,32 @@ async def test_game_audio_valid_and_sound(dut):
 # Clock / latency of the audio chain
 # --------------------------------------------------------------------------- #
 
-def filter_coefs() -> list[int]:
+def filter_spec() -> dict:
     spec = json.loads(FILTER_JSON.read_text())
-    assert int(spec["fs"]) == FS, f"filter.json is for {spec['fs']} Hz, AU_SAMPLE_RATE is {FS}"
-    return [round(c * (1 << FILTER_FRAC)) for c in spec["coefs"]]
+    assert int(spec["fs"]) == FS, f"filter_iir.json is for {spec['fs']} Hz, AU_SAMPLE_RATE is {FS}"
+    return spec
 
 
 def filter_model(xs: list[int]) -> list[int]:
-    """What audio_band_filter outputs for each input sample (rounded, saturated)."""
-    c = filter_coefs()
+    """What audio_band_filter outputs for each input sample: bit-exact, same as iir_fixed() in
+    model/sounds.ipynb (DC blocker with guard bits, then direct-form-I biquads, every stage rounded
+    and saturated to 16 bit)."""
+    spec = filter_spec()
+    frac, shift, guard = spec["coef_fract"], spec["hp_shift"], spec["hp_guard"]
+    sat = lambda v: max(-32768, min(32767, v))
+    st = [[0, 0, 0, 0] for _ in spec["sos"]]            # x[n-1], x[n-2], y[n-1], y[n-2]
+    hp_x1 = hp_y = 0
     out = []
-    for n in range(len(xs)):
-        acc = sum(c[k] * xs[n - k] for k in range(len(c)) if n - k >= 0)
-        out.append(max(-32768, min(32767, (acc + (1 << (FILTER_FRAC - 1))) >> FILTER_FRAC)))
+    for x in xs:
+        hp_y = hp_y - (hp_y >> shift) + ((x - hp_x1) << guard)
+        hp_x1 = x
+        v = sat((hp_y + (1 << (guard - 1))) >> guard)
+        for s_, (b0, b1, b2, a1, a2) in zip(st, spec["sos"]):
+            acc = b0 * v + b1 * s_[0] + b2 * s_[1] - a1 * s_[2] - a2 * s_[3]
+            y = sat((acc + (1 << (frac - 1))) >> frac)
+            s_[:] = [v, s_[0], y, s_[2]]
+            v = y
+        out.append(v)
     return out
 
 

@@ -1,0 +1,7 @@
+{
+  "description": "texture_multiplexer: AABB / vertical-only / horizontal-only hit test, signed + fractional origins, lowest-index priority, registered outputs",
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv",
+    "rtl/renderer/texture_multiplexer.sv"
+  ]
+}

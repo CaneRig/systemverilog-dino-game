@@ -11,6 +11,11 @@ import animaiton_keys::*;
 //     o_night_level = 2**NIGHT_LEVEL_WIDTH-1   full night palette
 //
 // `o_daytime` is the same cycle collapsed to the two discrete themes (it flips at the middle of the ramp).
+//
+// Area: all clouds share ONE `tex_cloud` and all stars ONE `tex_star`. A `texture_multiplexer` (full AABB test, the
+// elements sit at different heights) picks the element under the current pixel and hands its origin (and star frame) to
+// the texture. Where two elements of one kind overlap, the lower index wins instead of the union being drawn.
+// Latency is `MUX_LATENCY + TEX_LATENCY` clocks; the moon (no multiplexer) is delayed by `MUX_LATENCY` to match.
 // =============================================================================
 
 module rd_sky #(
@@ -73,6 +78,12 @@ module rd_sky #(
     // Elements re-enter just past the right edge, spread over this many px
     localparam int SPAWN_X      = SCREEN_WIDTH;
     localparam int SPAWN_JITTER = 128;
+
+    localparam int CLOUD_H      = 13;
+    localparam int STAR_H       = 9;
+
+    localparam int INTERSECT_AABB = 0;  // texture_multiplexer INTERSECT_MODE
+    localparam int TEX_LATENCY    = 2;  // tex_* / texture_controller: i_valid -> o_valid
 
     localparam logic [COORD_WIDTH-1: 0] BORDER_FX = NO_RENDER_X_BORDERS_COORD;
 
@@ -231,6 +242,19 @@ module rd_sky #(
         .o_trnsp(moon_trnsp)
     );
 
+    // the clouds / stars go through the multiplexer first (1 clock): the moon waits for them
+    logic moon_trnsp_d, moon_valid_d;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) begin
+            moon_trnsp_d <= 1'b1;
+            moon_valid_d <= 1'b0;
+        end else begin
+            moon_trnsp_d <= moon_trnsp;
+            moon_valid_d <= moon_valid;
+        end
+    end
+
     // ----------------------------------------------------------------- //
     // Clouds drift and render
     // ----------------------------------------------------------------- //
@@ -269,33 +293,78 @@ module rd_sky #(
         end
     end
 
-    logic        cloud_valid [CLOUD_COUNT];
-    screen_color cloud_color [CLOUD_COUNT];
-    logic        cloud_trnsp [CLOUD_COUNT];
+    logic [CLOUD_COUNT-1: 0][COORD_WIDTH-1: 0] cloud_txs;
+    logic [CLOUD_COUNT-1: 0][COORD_WIDTH-1: 0] cloud_tys;
+    logic [CLOUD_COUNT-1: 0][0: 0]             cloud_frames;   // single frame, the multiplexer wants a width
 
-    genvar gc;
-    generate
-        for (gc = 0; gc < CLOUD_COUNT; gc++) begin : gen_cloud
-            tex_cloud #(
-                .TARGET_COLOR(CLOUD_COLOR)
-            ) u_cloud (
-                .i_clk(i_clk),
-                .i_rst(i_rst),
-
-                .i_valid('1),
-
-                .i_px(i_px),
-                .i_py(i_py),
-
-                .i_tx(cloud_x[gc]),
-                .i_ty(cloud_y[gc]),
-
-                .o_valid(cloud_valid[gc]),
-                .o_color(cloud_color[gc]),
-                .o_trnsp(cloud_trnsp[gc])
-            );
+    always_comb begin
+        for (int i = 0; i < CLOUD_COUNT; i++) begin
+            cloud_txs[i]    = cloud_x[i];
+            cloud_tys[i]    = cloud_y[i];
+            cloud_frames[i] = 1'b0;
         end
-    endgenerate
+    end
+
+    logic [SCREEN_COORD_WIDTH-1: 0] cloud_sel_px, cloud_sel_py;
+    logic [COORD_WIDTH-1: 0]        cloud_sel_tx, cloud_sel_ty;
+    logic [0: 0]                    cloud_sel_frame;
+    logic                           cloud_sel_valid;
+
+    texture_multiplexer #(
+        .OBJECT_COUNT   (CLOUD_COUNT),
+        .TEX_WIDTH      (CLOUD_W),
+        .TEX_HEIGHT     (CLOUD_H),
+        .FRAME_WIDTH    (1),
+        .INTERSECT_MODE (INTERSECT_AABB)
+    ) u_cloud_mux (
+        .i_clk    (i_clk),
+        .i_rst    (i_rst),
+
+        .i_px     (i_px),
+        .i_py     (i_py),
+
+        .i_txs    (cloud_txs),
+        .i_tys    (cloud_tys),
+        .i_frames (cloud_frames),
+
+        .o_px     (cloud_sel_px),
+        .o_py     (cloud_sel_py),
+        .o_tx     (cloud_sel_tx),
+        .o_ty     (cloud_sel_ty),
+        .o_frame  (cloud_sel_frame),
+        .o_valid  (cloud_sel_valid)
+    );
+
+    logic        cloud_valid;
+    screen_color cloud_color;
+    logic        cloud_trnsp;
+
+    tex_cloud #(
+        .TARGET_COLOR(CLOUD_COLOR)
+    ) u_cloud (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+
+        .i_valid('1),
+
+        .i_px(cloud_sel_px),
+        .i_py(cloud_sel_py),
+
+        .i_tx(cloud_sel_tx),
+        .i_ty(cloud_sel_ty),
+
+        .o_valid(cloud_valid),
+        .o_color(cloud_color),
+        .o_trnsp(cloud_trnsp)
+    );
+
+    // "a cloud is under this pixel" travels next to the texture and masks its output
+    logic [TEX_LATENCY-1: 0] cloud_hit_d;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) cloud_hit_d <= '0;
+        else       cloud_hit_d <= {cloud_hit_d, cloud_sel_valid};
+    end
 
     // ----------------------------------------------------------------- //
     // Stars drift and render
@@ -333,39 +402,89 @@ module rd_sky #(
         end
     end
 
-    logic        star_valid [STAR_COUNT];
-    screen_color star_color [STAR_COUNT];
-    logic        star_trnsp [STAR_COUNT];
+    logic [STAR_COUNT-1: 0][COORD_WIDTH-1: 0] star_txs;
+    logic [STAR_COUNT-1: 0][COORD_WIDTH-1: 0] star_tys;
+    logic [STAR_COUNT-1: 0][1: 0]             star_frames;
 
-    genvar gs;
-    generate
-        for (gs = 0; gs < STAR_COUNT; gs++) begin : gen_star
+    always_comb begin
+        for (int i = 0; i < STAR_COUNT; i++) begin
+            star_txs[i]    = star_x[i];
+            star_tys[i]    = star_y[i];
             // every star twinkles out of step with its neighbours
-            logic [1: 0] frame;
-            assign frame = star_anim[STAR_TWINKLE_BIT +: 2] + 2'(gs);
-
-            tex_star #(
-                .TARGET_COLOR(STAR_COLOR)
-            ) u_star (
-                .i_clk(i_clk),
-                .i_rst(i_rst),
-
-                .i_valid('1),
-
-                .i_px(i_px),
-                .i_py(i_py),
-
-                .i_tx(star_x[gs]),
-                .i_ty(star_y[gs]),
-
-                .i_frame(frame),
-
-                .o_valid(star_valid[gs]),
-                .o_color(star_color[gs]),
-                .o_trnsp(star_trnsp[gs])
-            );
+            star_frames[i] = star_anim[STAR_TWINKLE_BIT +: 2] + 2'(i);
         end
-    endgenerate
+    end
+
+    logic [SCREEN_COORD_WIDTH-1: 0] star_sel_px, star_sel_py;
+    logic [COORD_WIDTH-1: 0]        star_sel_tx, star_sel_ty;
+    logic [1: 0]                    star_sel_frame;
+    logic                           star_sel_valid;
+
+    texture_multiplexer #(
+        .OBJECT_COUNT   (STAR_COUNT),
+        .TEX_WIDTH      (STAR_W),
+        .TEX_HEIGHT     (STAR_H),
+        .FRAME_WIDTH    (2),
+        .INTERSECT_MODE (INTERSECT_AABB)
+    ) u_star_mux (
+        .i_clk    (i_clk),
+        .i_rst    (i_rst),
+
+        .i_px     (i_px),
+        .i_py     (i_py),
+
+        .i_txs    (star_txs),
+        .i_tys    (star_tys),
+        .i_frames (star_frames),
+
+        .o_px     (star_sel_px),
+        .o_py     (star_sel_py),
+        .o_tx     (star_sel_tx),
+        .o_ty     (star_sel_ty),
+        .o_frame  (star_sel_frame),
+        .o_valid  (star_sel_valid)
+    );
+
+    // tex_* picks the LUT with `i_frame` in its second stage (next to the registered row address `uy`), so the frame
+    // has to arrive one clock after the pixel / origin
+    logic [1: 0] star_frame_d;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) star_frame_d <= '0;
+        else       star_frame_d <= star_sel_frame;
+    end
+
+    logic        star_valid;
+    screen_color star_color;
+    logic        star_trnsp;
+
+    tex_star #(
+        .TARGET_COLOR(STAR_COLOR)
+    ) u_star (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+
+        .i_valid('1),
+
+        .i_px(star_sel_px),
+        .i_py(star_sel_py),
+
+        .i_tx(star_sel_tx),
+        .i_ty(star_sel_ty),
+
+        .i_frame(star_frame_d),
+
+        .o_valid(star_valid),
+        .o_color(star_color),
+        .o_trnsp(star_trnsp)
+    );
+
+    logic [TEX_LATENCY-1: 0] star_hit_d;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) star_hit_d <= '0;
+        else       star_hit_d <= {star_hit_d, star_sel_valid};
+    end
 
     // ----------------------------------------------------------------- //
     // Combine all and render
@@ -376,27 +495,21 @@ module rd_sky #(
         o_color = SCREEN_COLOR_NONE;
         o_trnsp = 1'b1;
 
-        if (show_night) begin
-            for (int i = 0; i < STAR_COUNT; i++) begin
-                if (!star_trnsp[i]) begin
-                    o_color = STAR_COLOR;
-                    o_trnsp = 1'b0;
-                end
-            end
+        if (show_night && star_hit_d[TEX_LATENCY-1] && !star_trnsp) begin
+            o_color = STAR_COLOR;
+            o_trnsp = 1'b0;
         end
 
-        for (int i = 0; i < CLOUD_COUNT; i++) begin
-            if (!cloud_trnsp[i]) begin
-                o_color = CLOUD_COLOR;
-                o_trnsp = 1'b0;
-            end
+        if (cloud_hit_d[TEX_LATENCY-1] && !cloud_trnsp) begin
+            o_color = CLOUD_COLOR;
+            o_trnsp = 1'b0;
         end
 
-        if (show_night && !moon_trnsp) begin
+        if (show_night && !moon_trnsp_d) begin
             o_color = MOON_COLOR;
             o_trnsp = 1'b0;
         end
     end
 
-    assign o_valid = moon_valid & cloud_valid[0] & star_valid[0];
+    assign o_valid = moon_valid_d & cloud_valid & star_valid;
 endmodule
