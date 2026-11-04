@@ -50,6 +50,16 @@ module dut #(
     output logic                                   dl_v0, dl_v1, dl_v2, dl_v5, dl_v3r,
     output logic [7:0]                             dl_d0, dl_d1, dl_d2, dl_d5, dl_d3r,
 
+    // ---- num2dec: a:(WIDTH 16, 5 digits), b:(8, 3), c:(8, 2: the number does not fit), d:(1, 1) -----
+    input  logic [15:0]                            n2d_a_num,
+    output logic [19:0]                            n2d_a_dec,
+    input  logic [7:0]                             n2d_b_num,
+    output logic [11:0]                            n2d_b_dec,
+    input  logic [7:0]                             n2d_c_num,
+    output logic [7:0]                             n2d_c_dec,
+    input  logic                                   n2d_d_num,
+    output logic [3:0]                             n2d_d_dec,
+
     // ---- elaboration constants, so the testbench needs no hard-coded widths
     output logic [7:0]                             o_coord_width,
     output logic [15:0]                            o_collider_width,
@@ -133,5 +143,15 @@ module dut #(
         .i_clk(clk), .i_rst(rst), .i_valid(dl_valid), .i_data(dl_data), .o_valid(dl_v5), .o_data(dl_d5));
     delayer #(.CLOCKS(3), .WIDTH(8), .RESET_DATA(8'hA5)) u_dl3r (
         .i_clk(clk), .i_rst(rst), .i_valid(dl_valid), .i_data(dl_data), .o_valid(dl_v3r), .o_data(dl_d3r));
+
+    // ---- num2dec ---------------------------------------------------------
+    num2dec #(.WIDTH(16), .DEC_COUNT(5)) u_n2d_a (
+        .i_clk(clk), .i_rst(rst), .i_number(n2d_a_num), .o_decimals(n2d_a_dec));
+    num2dec #(.WIDTH(8),  .DEC_COUNT(3)) u_n2d_b (
+        .i_clk(clk), .i_rst(rst), .i_number(n2d_b_num), .o_decimals(n2d_b_dec));
+    num2dec #(.WIDTH(8),  .DEC_COUNT(2)) u_n2d_c (
+        .i_clk(clk), .i_rst(rst), .i_number(n2d_c_num), .o_decimals(n2d_c_dec));
+    num2dec #(.WIDTH(1),  .DEC_COUNT(1)) u_n2d_d (
+        .i_clk(clk), .i_rst(rst), .i_number(n2d_d_num), .o_decimals(n2d_d_dec));
 
 endmodule

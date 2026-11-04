@@ -1,5 +1,5 @@
 {
-    "description": "Combined tests for aabb_test, add_saturation, lcg_rand and delayer",
+    "description": "Combined tests for aabb_test, add_saturation, lcg_rand, delayer and num2dec",
     "toplevel": "dut",
     "test_module": "testbench",
     "parameters": {
@@ -20,6 +20,7 @@
         "rtl/util/aabb_test.sv",
         "rtl/util/add_saturation.sv",
         "rtl/util/lcg_rand.sv",
-        "rtl/util/delayer.sv"
+        "rtl/util/delayer.sv",
+        "rtl/util/num2dec.sv"
     ]
 }

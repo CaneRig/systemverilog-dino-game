@@ -31,6 +31,9 @@ module rd_number #(
     output logic                     o_trnsp,
     output logic                     o_valid
 );
+    // ------------------------------------------------------------------ //
+    // Initialization
+    // ------------------------------------------------------------------ //
 
     localparam int DIGIT_WIDTH_PX = 9;
 
@@ -43,9 +46,30 @@ module rd_number #(
                         DIGIT_SPACING, DIGIT_WIDTH_PX);
     end
 
+    // ------------------------------------------------------------------ //
+    // Split binary into decimal digits
+    // ------------------------------------------------------------------ //
+
+    logic[DIGIT_COUNT-1: 0][3  : 0] digits;
+    num2dec#(
+        .WIDTH(INPUT_VALUE_W),
+        .DEC_COUNT(DIGIT_COUNT)
+    ) u_bin2dec (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+
+        .i_number(i_number),
+
+        .o_decimals(digits)
+    );
+
     screen_color local_color [DIGIT_COUNT];
-    logic        [DIGIT_COUNT-1:0] valids;
-    logic        [DIGIT_COUNT-1:0] trnsps;
+    logic        [DIGIT_COUNT-1: 0] valids;
+    logic        [DIGIT_COUNT-1: 0] trnsps;
+
+    // ------------------------------------------------------------------ //
+    // Render each digit
+    // ------------------------------------------------------------------ //
 
     genvar i;
     generate
@@ -53,7 +77,7 @@ module rd_number #(
             localparam int LOCAL_POWER = 10**(DIGIT_COUNT - 1 - i);
 
             logic [3:0] local_digit;
-            assign local_digit = (i_number / LOCAL_POWER) % 10;
+            assign local_digit = digits[DIGIT_COUNT - i - 1];
 
             localparam LOCAL_ANCHOR_X = COORD_WIDTH'(ANCHOR_X + i*DIGIT_SPACING) <<< FRACTIONAL_PART_WIDTH;
             localparam LOCAL_ANCHOR_Y = COORD_WIDTH'(ANCHOR_Y                  ) <<< FRACTIONAL_PART_WIDTH;
