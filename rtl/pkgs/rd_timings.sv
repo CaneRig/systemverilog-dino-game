@@ -26,7 +26,7 @@ package rd_timings;
     localparam int RD_OVERLAY    = 5;   // rd_overlay
 
     // pipeline latency of every layer, in clocks
-    localparam int RD_LATENCY [RD_LAYER_COUNT] = '{3, 3, 2, 3, 2, 2};
+    localparam int RD_LATENCY [RD_LAYER_COUNT] = '{3, 3, 2, 3, 3, 2};
 
     // the largest latency of all
     localparam int RD_MAX_LATENCY = 3;

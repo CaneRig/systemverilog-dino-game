@@ -3,12 +3,13 @@ import animaiton_keys::*;
 
 // =============================================================================
 // Score line renderer: draws `HI <i_hiscore> <i_score>` in the top right corner of the screen, in `TARGET_COLOR`.
-// The pixel `(i_px, i_py)` is asked for and the answer (`o_color` / `o_trnsp`) comes one clock later.
+// The pixel `(i_px, i_py)` is asked for and the answer (`o_color` / `o_trnsp`) comes `NUMBER_LATENCY` (3) clocks later.
 //
 // - "HI" is two glyphs, each number is `DIGIT_COUNT` (4) digits of `rd_number`, one glyph cell is `GLYPH_STEP` pixels wide.
 // - the line is placed `MARGIN` pixels from the right and top edges, the origin x is limited so that every glyph origin stays inside the range `texture_controller` accepts.
 // - the three groups never overlap, the score wins over the hiscore, the hiscore over "HI".
 // - `o_valid` is high when all the parts are valid.
+// - the "HI" glyphs are plain `tex_number`s (2 clocks), the numbers go through `rd_number` (3 clocks): the glyphs are delayed to line up.
 //
 // Corner cases:
 // - a value above `10**DIGIT_COUNT - 1` (9999) is shown as 9999.
@@ -40,6 +41,9 @@ module rd_score #(
     localparam int GLYPH_STEP    = 11; // 9(width)+2(space)
     localparam int GLYPH_H       = 11;
     localparam int MARGIN        = 10;
+
+    localparam int GLYPH_LATENCY  = 2;  // tex_number: i_valid -> o_valid
+    localparam int NUMBER_LATENCY = 3;  // rd_number: texture_multiplexer + tex_number
 
     // Layout, in glyph cells from the left edge: "HI" _ hiscore _ score
     localparam int HI_CELLS      = 2;
@@ -77,6 +81,10 @@ module rd_score #(
     screen_color hi_color [HI_CELLS];
     logic        hi_trnsp [HI_CELLS];
 
+    logic        glyph_valid [HI_CELLS];
+    screen_color glyph_color [HI_CELLS];
+    logic        glyph_trnsp [HI_CELLS];
+
     genvar g;
     generate
         for (g = 0; g < HI_CELLS; g++) begin : gen_hi
@@ -92,9 +100,23 @@ module rd_score #(
                 .i_tx(X_FX),
                 .i_ty(HI_Y_FX),
                 .i_frame(GLYPH),
-                .o_valid(hi_valid[g]),
-                .o_color(hi_color[g]),
-                .o_trnsp(hi_trnsp[g])
+                .o_valid(glyph_valid[g]),
+                .o_color(glyph_color[g]),
+                .o_trnsp(glyph_trnsp[g])
+            );
+
+            // line up with the numbers
+            delayer #(
+                .CLOCKS     (NUMBER_LATENCY - GLYPH_LATENCY),
+                .WIDTH      (1 + $bits(screen_color)),
+                .RESET_DATA ({1'b1, SCREEN_COLOR_NONE})
+            ) u_glyph_delay (
+                .i_clk   (i_clk),
+                .i_rst   (i_rst),
+                .i_valid (glyph_valid[g]),
+                .i_data  ({glyph_trnsp[g], glyph_color[g]}),
+                .o_valid (hi_valid[g]),
+                .o_data  ({hi_trnsp[g], hi_color[g]})
             );
         end
     endgenerate

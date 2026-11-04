@@ -5,6 +5,7 @@
     "rtl/pkgs/animaiton_keys.sv",
     "rtl/util/lcg_rand.sv",
     "rtl/util/num2dec.sv",
+    "rtl/util/delayer.sv",
     "rtl/renderer/texture_controller.sv",
     "rtl/renderer/texture_multiplexer.sv",
     "rtl/renderer/textures/tex_cacti.sv",
