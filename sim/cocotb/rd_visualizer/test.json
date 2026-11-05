@@ -8,6 +8,7 @@
     "rtl/util/delayer.sv",
     "rtl/renderer/texture_controller.sv",
     "rtl/renderer/texture_multiplexer.sv",
+    "rtl/renderer/texture_band_multiplexer.sv",
     "rtl/renderer/textures/tex_cacti.sv",
     "rtl/renderer/textures/tex_cloud.sv",
     "rtl/renderer/textures/tex_dino.sv",

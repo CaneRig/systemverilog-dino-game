@@ -1,11 +1,12 @@
 import dino_pkg::*;
+import animaiton_keys::*;
 
 // =============================================================================
-// Renders an unsigned number as a fixed row of `DIGIT_COUNT` decimal digits starting at `ANCHOR_X`, `ANCHOR_Y`.
-// Digits are spaced by `DIGIT_SPACING` pixels and drawn in `TARGET_COLOR`.
+// Locates the digits of an unsigned number: a fixed row of `DIGIT_COUNT` decimal digits starting at `ANCHOR_X`, `ANCHOR_Y`, spaced by `DIGIT_SPACING` pixels.
 //
-// - all digits share one `tex_number`: a `texture_multiplexer` picks the digit under the pixel (horizontal test only, the texture bounds the y range itself) and hands its origin and value to the texture.
-// - latency is `MUX_LATENCY + TEX_LATENCY` (3) clocks; `o_valid` is `i_valid` delayed by that.
+// - it draws nothing itself: a `texture_multiplexer` picks the digit under the pixel (horizontal test only, the texture bounds the y range itself) and outputs the pixel, the origin and the value (`o_sel_*`) for a `tex_number` owned by the parent, so several numbers can share one texture.
+// - the outputs are registered: they are one clock behind `i_x` / `i_y`. `o_sel_hit` tells that a digit is under the pixel, the other `o_sel_*` are meaningless without it.
+// - the value goes together with the pixel, but the texture picks its LUT one clock later than it takes the origin: the parent has to delay `o_sel_frame` by one clock.
 //
 // Corner cases:
 // - leading zeros are drawn, since the digit count is fixed.
@@ -20,19 +21,22 @@ module rd_number #(
               logic[COORD_WIDTH-1: 0]   ANCHOR_X        = 1,
               logic[COORD_WIDTH-1: 0]   ANCHOR_Y        = 1,
               logic[COORD_WIDTH-1: 0]   DIGIT_SPACING   = 11, // 9(width)+2(space)
-              int                       INPUT_VALUE_W   = $clog2(INPUT_VALUE_MAX)
+              int                       INPUT_VALUE_W   = $clog2(INPUT_VALUE_MAX),
+              int                       DIGIT_FRAME_W   = $bits(TEX_ANIM_NUMBER) // tex_number i_frame
 ) (
     input                            i_clk,
     input                            i_rst,
-    input                            i_valid,
 
     input  [SCREEN_COORD_WIDTH-1:0]  i_x,
     input  [SCREEN_COORD_WIDTH-1:0]  i_y,
     input  [INPUT_VALUE_W-1:0]       i_number,
 
-    output screen_color              o_pixel,
-    output logic                     o_trnsp,
-    output logic                     o_valid
+    output logic [SCREEN_COORD_WIDTH-1: 0] o_sel_px,
+    output logic [SCREEN_COORD_WIDTH-1: 0] o_sel_py,
+    output logic [COORD_WIDTH-1       : 0] o_sel_tx,
+    output logic [COORD_WIDTH-1       : 0] o_sel_ty,
+    output logic [DIGIT_FRAME_W-1     : 0] o_sel_frame,
+    output logic                           o_sel_hit
 );
     // ------------------------------------------------------------------ //
     // Initialization
@@ -40,11 +44,8 @@ module rd_number #(
 
     localparam int DIGIT_WIDTH_PX  = 10;   // tex_number IMAGE_WIDTH
     localparam int DIGIT_HEIGHT_PX = 12;   // tex_number IMAGE_HEIGHT, not used by the horizontal-only hit test
-    localparam int DIGIT_FRAME_W   = 4;
 
     localparam int INTERSECT_HORIZONTAL = 2;  // texture_multiplexer INTERSECT_MODE
-    localparam int MUX_LATENCY          = 1;  // texture_multiplexer: input -> output
-    localparam int TEX_LATENCY          = 2;  // tex_* / texture_controller: i_valid -> o_valid
 
     initial begin
         assert (INPUT_VALUE_MAX <= 10**DIGIT_COUNT)
@@ -93,13 +94,6 @@ module rd_number #(
     // Pick the digit under the pixel
     // ------------------------------------------------------------------ //
 
-    logic [SCREEN_COORD_WIDTH-1: 0] sel_px;
-    logic [SCREEN_COORD_WIDTH-1: 0] sel_py;
-    logic [COORD_WIDTH-1       : 0] sel_tx;
-    logic [COORD_WIDTH-1       : 0] sel_ty;
-    logic [DIGIT_FRAME_W-1     : 0] sel_frame;
-    logic                           sel_hit;
-
     texture_multiplexer #(
         .OBJECT_COUNT   (DIGIT_COUNT),
         .TEX_WIDTH      (DIGIT_WIDTH_PX),
@@ -117,67 +111,12 @@ module rd_number #(
         .i_tys    (mux_tys),
         .i_frames (mux_frames),
 
-        .o_px     (sel_px),
-        .o_py     (sel_py),
-        .o_tx     (sel_tx),
-        .o_ty     (sel_ty),
-        .o_frame  (sel_frame),
-        .o_valid  (sel_hit)
+        .o_px     (o_sel_px),
+        .o_py     (o_sel_py),
+        .o_tx     (o_sel_tx),
+        .o_ty     (o_sel_ty),
+        .o_frame  (o_sel_frame),
+        .o_valid  (o_sel_hit)
     );
-
-    // ------------------------------------------------------------------ //
-    // Render it
-    // ------------------------------------------------------------------ //
-
-    // tex_number picks the LUT with `i_frame` in its second stage (next to the registered row address),
-    // so the digit has to arrive one clock after the pixel / origin
-    logic [DIGIT_FRAME_W-1: 0] frame_d;
-    logic                      valid_d;
-
-    always_ff @(posedge i_clk) begin
-        if (i_rst) begin
-            frame_d <= '0;
-            valid_d <= 1'b0;
-        end else begin
-            frame_d <= sel_frame;
-            valid_d <= i_valid;
-        end
-    end
-
-    screen_color tex_color;
-    logic        tex_trnsp;
-
-    tex_number #(.TARGET_COLOR(TARGET_COLOR)) u_chr_smplr (
-        .i_clk   (i_clk),
-        .i_rst   (i_rst),
-        .i_valid (valid_d),
-        .i_px    (sel_px),
-        .i_py    (sel_py),
-        .i_tx    (sel_tx),
-        .i_ty    (sel_ty),
-        .i_frame (frame_d),
-        .o_color (tex_color),
-        .o_valid (o_valid),
-        .o_trnsp (tex_trnsp)
-    );
-
-    // "a digit is under this pixel" travels next to the texture and masks its output
-    logic [TEX_LATENCY-1: 0] hit_d;
-
-    always_ff @(posedge i_clk) begin
-        if (i_rst)
-            hit_d <= '0;
-        else
-            hit_d <= {hit_d, sel_hit};
-    end
-
-    always_comb begin
-        o_pixel = SCREEN_COLOR_NONE;
-        o_trnsp = 1'b1;
-        if (hit_d[TEX_LATENCY-1] && !tex_trnsp) begin
-            o_pixel = tex_color;
-            o_trnsp = 1'b0;
-        end
-    end
 
 endmodule

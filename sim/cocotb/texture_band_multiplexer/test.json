@@ -1,0 +1,7 @@
+{
+  "description": "texture_band_multiplexer: row-band object select, one horizontal range test, signed + fractional origins, registered outputs",
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv",
+    "rtl/renderer/texture_band_multiplexer.sv"
+  ]
+}
