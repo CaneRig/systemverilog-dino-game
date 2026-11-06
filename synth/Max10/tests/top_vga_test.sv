@@ -63,7 +63,7 @@ module top_vga_test (
     localparam PAT_BLACK    = 3'd6;
     localparam PAT_STRIPES  = 3'd7;
 
-    localparam COLOR_W      = 4;    // bits per color channel of the board
+    localparam COLOR_WIDTH      = 4;    // bits per color channel of the board
     localparam BLINK_FRAMES = 30;
 
     // ----------------------------------------------------------------- //
@@ -110,7 +110,7 @@ module top_vga_test (
     logic[SCREEN_COORD_WIDTH-1: 0] x_rel;
     logic[2: 0]                    bar;
     logic[2: 0]                    bar_rgb;     // one bit per channel
-    logic[3*COLOR_W-1: 0]          pixel;       // {r, g, b}
+    logic[3*COLOR_WIDTH-1: 0]          pixel;       // {r, g, b}
 
     assign x_rel = x - SCREEN_COORD_WIDTH'(NO_RENDER_X_BORDERS);
     assign bar   = 3'(x_rel >> $clog2(SCREEN_WIDTH_PURE / 8));
@@ -130,20 +130,20 @@ module top_vga_test (
 
     always_comb begin
         case(i_SW[SW_PATTERN +: 3])
-            PAT_BARS:     pixel = {{COLOR_W{bar_rgb[2]}}, {COLOR_W{bar_rgb[1]}}, {COLOR_W{bar_rgb[0]}}};
-            PAT_GRADIENT: pixel = {x_rel[$clog2(SCREEN_WIDTH_PURE)-1 -: COLOR_W],
-                                   y[$clog2(SCREEN_HEIGH)-1 -: COLOR_W],
-                                   1'b1, {(COLOR_W-1){1'b0}}};
-            PAT_CHECKER:  pixel = {3*COLOR_W{x_rel[4] ^ y[4]}};
-            PAT_FRAME:    pixel = {3*COLOR_W{
+            PAT_BARS:     pixel = {{COLOR_WIDTH{bar_rgb[2]}}, {COLOR_WIDTH{bar_rgb[1]}}, {COLOR_WIDTH{bar_rgb[0]}}};
+            PAT_GRADIENT: pixel = {x_rel[$clog2(SCREEN_WIDTH_PURE)-1 -: COLOR_WIDTH],
+                                   y[$clog2(SCREEN_HEIGH)-1 -: COLOR_WIDTH],
+                                   1'b1, {(COLOR_WIDTH-1){1'b0}}};
+            PAT_CHECKER:  pixel = {3*COLOR_WIDTH{x_rel[4] ^ y[4]}};
+            PAT_FRAME:    pixel = {3*COLOR_WIDTH{
                                         x == SCREEN_COORD_WIDTH'(NO_RENDER_X_BORDERS) ||
                                         x == SCREEN_COORD_WIDTH'(SCREEN_WIDTH - 1)    ||
                                         y == '0                                       ||
                                         y == SCREEN_COORD_WIDTH'(SCREEN_HEIGH - 1)    }};
-            PAT_GRID:     pixel = {3*COLOR_W{x_rel[4: 0] == '0 || y[4: 0] == '0}};
+            PAT_GRID:     pixel = {3*COLOR_WIDTH{x_rel[4: 0] == '0 || y[4: 0] == '0}};
             PAT_WHITE:    pixel = '1;
             PAT_BLACK:    pixel = '0;
-            default:      pixel = {3*COLOR_W{x_rel[4] ^ y[4] ^ (x_rel[3: 0] + y[3: 0] > 4'd15)}};
+            default:      pixel = {3*COLOR_WIDTH{x_rel[4] ^ y[4] ^ (x_rel[3: 0] + y[3: 0] > 4'd15)}};
         endcase
     end
 
@@ -151,9 +151,9 @@ module top_vga_test (
     // Output: registered color, hs & vs delayed to match
     // ----------------------------------------------------------------- //
 
-    localparam logic[3*COLOR_W-1: 0] BACKGROUND = {{COLOR_W{1'b0}}, {COLOR_W{1'b0}}, 1'b0, {(COLOR_W-1){1'b1}}}; // dark blue
+    localparam logic[3*COLOR_WIDTH-1: 0] BACKGROUND = {{COLOR_WIDTH{1'b0}}, {COLOR_WIDTH{1'b0}}, 1'b0, {(COLOR_WIDTH-1){1'b1}}}; // dark blue
 
-    logic[3*COLOR_W-1: 0] color;
+    logic[3*COLOR_WIDTH-1: 0] color;
     logic                 hs_out, vs_out;
 
     always_ff @(posedge pll_clk) begin

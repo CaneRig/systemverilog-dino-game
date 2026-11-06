@@ -15,27 +15,27 @@ import animaiton_keys::*;
 // =============================================================================
 
 module rd_number #(
-    parameter int                       INPUT_VALUE_MAX = 1000,
-              int                       DIGIT_COUNT     = 3,
-              screen_color              TARGET_COLOR    = SCREEN_COLOR_FG,
-              logic[COORD_WIDTH-1: 0]   ANCHOR_X        = 1,
-              logic[COORD_WIDTH-1: 0]   ANCHOR_Y        = 1,
-              logic[COORD_WIDTH-1: 0]   DIGIT_SPACING   = 11, // 9(width)+2(space)
-              int                       INPUT_VALUE_W   = $clog2(INPUT_VALUE_MAX),
-              int                       DIGIT_FRAME_W   = $bits(TEX_ANIM_NUMBER) // tex_number i_frame
+    parameter int                       INPUT_VALUE_MAX   = 1000,
+              int                       DIGIT_COUNT       = 3,
+              screen_color              TARGET_COLOR      = SCREEN_COLOR_FG,
+              logic[COORD_WIDTH-1: 0]   ANCHOR_X          = 1,
+              logic[COORD_WIDTH-1: 0]   ANCHOR_Y          = 1,
+              logic[COORD_WIDTH-1: 0]   DIGIT_SPACING     = 11, // 9(width)+2(space)
+              int                       INPUT_VALUE_WIDTH = $clog2(INPUT_VALUE_MAX),
+              int                       DIGIT_FRAME_WIDTH = $bits(TEX_ANIM_NUMBER) // tex_number i_frame
 ) (
     input                            i_clk,
     input                            i_rst,
 
     input  [SCREEN_COORD_WIDTH-1:0]  i_x,
     input  [SCREEN_COORD_WIDTH-1:0]  i_y,
-    input  [INPUT_VALUE_W-1:0]       i_number,
+    input  [INPUT_VALUE_WIDTH-1:0]       i_number,
 
     output logic [SCREEN_COORD_WIDTH-1: 0] o_sel_px,
     output logic [SCREEN_COORD_WIDTH-1: 0] o_sel_py,
     output logic [COORD_WIDTH-1       : 0] o_sel_tx,
     output logic [COORD_WIDTH-1       : 0] o_sel_ty,
-    output logic [DIGIT_FRAME_W-1     : 0] o_sel_frame,
+    output logic [DIGIT_FRAME_WIDTH-1     : 0] o_sel_frame,
     output logic                           o_sel_hit
 );
     // ------------------------------------------------------------------ //
@@ -62,7 +62,7 @@ module rd_number #(
 
     logic[DIGIT_COUNT-1: 0][3  : 0] digits;
     num2dec#(
-        .WIDTH(INPUT_VALUE_W),
+        .WIDTH(INPUT_VALUE_WIDTH),
         .DEC_COUNT(DIGIT_COUNT)
     ) u_bin2dec (
         .i_clk(i_clk),
@@ -79,7 +79,7 @@ module rd_number #(
 
     logic[DIGIT_COUNT-1: 0][COORD_WIDTH-1     : 0] mux_txs;
     logic[DIGIT_COUNT-1: 0][COORD_WIDTH-1     : 0] mux_tys;
-    logic[DIGIT_COUNT-1: 0][DIGIT_FRAME_W-1   : 0] mux_frames;
+    logic[DIGIT_COUNT-1: 0][DIGIT_FRAME_WIDTH-1   : 0] mux_frames;
 
     genvar i;
     generate
@@ -98,7 +98,7 @@ module rd_number #(
         .OBJECT_COUNT   (DIGIT_COUNT),
         .TEX_WIDTH      (DIGIT_WIDTH_PX),
         .TEX_HEIGHT     (DIGIT_HEIGHT_PX),
-        .FRAME_WIDTH    (DIGIT_FRAME_W),
+        .FRAME_WIDTH    (DIGIT_FRAME_WIDTH),
         .INTERSECT_MODE (INTERSECT_HORIZONTAL)
     ) u_mux (
         .i_clk    (i_clk),

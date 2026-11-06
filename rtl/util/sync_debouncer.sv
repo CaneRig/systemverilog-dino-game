@@ -1,18 +1,18 @@
 // =============================================================================
 // Per-bit input synchronizer plus debouncer.
-// - `i_sw` is synchronized through `METASTABLE_W` flops, then `o_sw` updates only after the synchronized value stays different from `o_sw` for `DEBOUNCE_TICKS` clocks.
+// - `i_sw` is synchronized through `METASTABLE_WIDTH` flops, then `o_sw` updates only after the synchronized value stays different from `o_sw` for `DEBOUNCE_TICKS` clocks.
 // - `o_sw` is registered and changes only on `i_clk`; it is not combinational.
 // - `WIDTH` sets the number of independent bits, each debounced separately.
 // 
 // Corner cases: 
 // - `DEBOUNCE_TICKS = 0` bypasses debouncing and updates `o_sw` on the next mismatch.
-// - `METASTABLE_W` must be at least 2 because the synchronizer slices `sync[METASTABLE_W-2:0]`.
+// - `METASTABLE_WIDTH` must be at least 2 because the synchronizer slices `sync[METASTABLE_WIDTH-2:0]`.
 // =============================================================================
 
 module sync_debouncer #(
-    parameter   WIDTH = 1,
-                DEBOUNCE_TICKS = 255,
-                METASTABLE_W = 2
+    parameter int WIDTH = 1,
+              int DEBOUNCE_TICKS = 255,
+              int METASTABLE_WIDTH = 2
 ) (
     input i_clk,
     input i_rst,
@@ -36,16 +36,16 @@ module sync_debouncer #(
             // ----------------------------------------------------------------- //
             // syncronization
             // ----------------------------------------------------------------- //
-            logic[METASTABLE_W-1: 0] sync;
+            logic[METASTABLE_WIDTH-1: 0] sync;
             logic sw_sync;
 
-            assign sw_sync = sync[METASTABLE_W-1];
+            assign sw_sync = sync[METASTABLE_WIDTH-1];
 
             always_ff @(posedge i_clk) begin
                 if(i_rst)
                     sync <= '0;
                 else
-                    sync <= {sync[METASTABLE_W-2: 0], sw_in};
+                    sync <= {sync[METASTABLE_WIDTH-2: 0], sw_in};
             end
 
             // ----------------------------------------------------------------- //

@@ -2,9 +2,9 @@
 """Convert PNG sprite frames into a SystemVerilog texture module.
 
 Every image is one frame. The whole frame is stored as a static image (no
-splitting into parts): one transparency LUT per frame, each an unpacked array
-with one entry per line. With several frames the module gets an `i_frame`
-select input.
+splitting into parts). The module holds ONE synchronous ROM with one entry per
+line, `{frame, row}` addressed and initialised in place; with several frames the
+module gets an `i_frame` select input.
 
 Usage:
     python3 sprite_gen.py dino.png -o out -n dino
@@ -73,37 +73,64 @@ def rows_of(frame: np.ndarray) -> list[str]:
     return ["".join("1" if c == TRANSPARENT else "0" for c in row) for row in frame]
 
 
-def lut_decl(idx: int, bits: list[str], w: int, nf: int) -> str:
-    """Unpacked per-line LUT of one frame. An unpacked [IMAGE_HEIGHT] range is
-    filled lowest index first, so rows are listed in ascending order."""
-    name = f"TRNSP_LUT_F{idx}" if nf > 1 else "TRNSP_LUT"
-    body = "\n".join(
-        f"        {w}'b{b}{',' if i < len(bits) - 1 else ' '}  // row {i}"
-        for i, b in enumerate(bits))
-    return (f"    // frame {idx}\n"
-            f"    localparam logic [IMAGE_WIDTH-1:0] {name} [IMAGE_HEIGHT] = '{{\n"
-            f"{body}\n"
-            f"    }};\n")
+def rom_body(planes: list[list[str]], w: int, rows_per_frame: int | None) -> str:
+    """Entries of the ROM, lowest address first (the order of an unpacked [DEPTH] range).
+
+    With several frames every frame owns `rows_per_frame` (a power of two) entries so
+    that the address is simply `{frame, row}`; the rows past the image are padding
+    (1 = transparent, never addressed by texture_controller).
+    """
+    lines = []
+    for f, bits in enumerate(planes):
+        for r in range(rows_per_frame or len(bits)):
+            real = r < len(bits)
+            lines.append((f"{w}'b{bits[r] if real else '1' * w}",
+                          f"frame {f} row {r}" if rows_per_frame else f"row {r}" if real else "pad"))
+    out = []
+    for i, (lit, note) in enumerate(lines):
+        out.append(f"        {lit}{',' if i < len(lines) - 1 else ' '}  // {note}")
+    return "\n".join(out)
 
 
-def emit_module(name: str, frames: np.ndarray, paths: list[str]) -> str:
+def emit_module(name: str, frames: np.ndarray, paths: list[str], romstyle: str = "") -> str:
     """Generate the texture module. >1 frame adds an i_frame select input."""
     nf, h, w = frames.shape
     planes = [rows_of(f) for f in frames]
 
     fw = max(1, (nf - 1).bit_length())
+    uy_w = max(1, (h - 1).bit_length())                 # = UY_W of the module
+    pow2_frames = nf == 1 << fw
     frame_port = f"    input  wire [{fw - 1}:0]{' ' * 18}i_frame,\n" if nf > 1 else ""
-    luts = "\n".join(lut_decl(i, p, w, nf) for i, p in enumerate(planes))
+
+    rows_per_frame = (1 << uy_w) if nf > 1 else None
+    depth = (nf << uy_w) if nf > 1 else h
 
     if nf == 1:
-        select = "hline_trnsp = TRNSP_LUT[uy];"
+        geometry = ""
+        address = ("    logic [UY_W-1:0] rom_addr;\n\n"
+                   "    assign rom_addr = uy;\n")
+        mask = "    assign hline_trnsp = rom_q;\n"
     else:
-        cases = "\n".join(f"            {fw}'d{i}: hline_trnsp = TRNSP_LUT_F{i}[uy];"
-                          for i in range(nf))
-        select = (f"hline_trnsp = '1;  // past the last frame: blank\n"
-                  f"        case (i_frame)\n{cases}\n"
-                  f"            default: ;\n"
-                  f"        endcase")
+        geometry = ("    localparam int NFRAMES      = {nf};\n"
+                    "    localparam int ROM_ROWS     = 1 << UY_W;   // rows of one frame in the ROM (padded)\n").format(nf=nf)
+        if pow2_frames:
+            address = ("    logic [FRAME_W+UY_W-1:0] rom_addr;\n\n"
+                       "    assign rom_addr = {i_frame, uy};\n")
+            mask = "    assign hline_trnsp = rom_q;\n"
+        else:
+            # frames past the last one: address 0 (never out of the ROM) and a blank row
+            address = ("    logic                    frame_ok, frame_ok_q;\n"
+                       "    logic [FRAME_W+UY_W-1:0] rom_addr;\n\n"
+                       "    assign frame_ok = (i_frame < NFRAMES);\n"
+                       "    assign rom_addr = frame_ok ? {i_frame, uy} : '0;\n\n"
+                       "    always_ff @(posedge i_clk) begin\n"
+                       "        frame_ok_q <= frame_ok;\n"
+                       "    end\n")
+            mask = "    assign hline_trnsp = frame_ok_q ? rom_q : '1;   // past the last frame: blank\n"
+        geometry += f"    localparam int FRAME_W      = {fw};\n"
+
+    attr = f'    (* romstyle = "{romstyle}" *)\n' if romstyle else ""
+    layout = ("one entry per row, address = {frame, row}" if nf > 1 else "one entry per row, address = row")
 
     return f"""import dino_pkg::*;
 // =============================================================================
@@ -134,17 +161,26 @@ module {name} #(
 
     localparam int IMAGE_WIDTH  = {w};
     localparam int IMAGE_HEIGHT = {h};
-    localparam int UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
+    localparam int UY_W         = {uy_w};
+{geometry}
+    // ROM, initialised in place: 1 = transparent, {layout}.
+    // Row 0 is the bottom row (y grows upward).
+{attr}    logic [IMAGE_WIDTH-1:0] rom [{depth}] = '{{
+{rom_body(planes, w, rows_per_frame)}
+    }};
 
-    // 1 = transparent. Row 0 is the bottom row (y grows upward).
-{luts}
+    logic [UY_W-1:0]        uy;          // row asked by the controller (combinational)
+    logic [IMAGE_WIDTH-1:0] rom_q;       // the row, one clock later
     logic [IMAGE_WIDTH-1:0] hline_trnsp;
-    logic [UY_W-1:0]        uy;
 
-    always_comb begin
-        {select}
+{address}
+    // Synchronous read: the row asked now is back next clock, together with the controller's
+    // second stage. `i_frame` has to come with `i_px` / `i_tx`.
+    always_ff @(posedge i_clk) begin
+        rom_q <= rom[rom_addr];
     end
 
+{mask}
     texture_controller #(
         .IMAGE_WIDTH  (IMAGE_WIDTH),
         .IMAGE_HEIGHT (IMAGE_HEIGHT),
@@ -171,7 +207,7 @@ endmodule
 # ----------------------------------------------------------------------- main
 
 def build(paths: list[str], outdir: str, name: str,
-          alpha_thr: int, flip_y: bool, export_data: bool) -> None:
+          alpha_thr: int, flip_y: bool, export_data: bool, romstyle: str = "") -> None:
     frames = load_frames(paths, alpha_thr, flip_y)
     nf, h, w = frames.shape
     os.makedirs(outdir, exist_ok=True)
@@ -194,7 +230,7 @@ def build(paths: list[str], outdir: str, name: str,
 
     top_path = os.path.join(outdir, f"{name}.sv")
     with open(top_path, "w") as f:
-        f.write(emit_module(name, frames, debug_image_parts))
+        f.write(emit_module(name, frames, debug_image_parts, romstyle))
     print(f"wrote module -> {top_path}")
 
 
@@ -210,9 +246,11 @@ def main() -> None:
     ap.add_argument("--flip-y", action="store_true",
                     help="flip the image upside down: LUT row 0 = the bottom row of the PNG")
     ap.add_argument("--rects", help="unused (kept for CLI compatibility)")
+    ap.add_argument("--romstyle", default="", choices=["", "M9K", "M10K", "MLAB", "logic"],
+                    help="Quartus `romstyle` attribute of the ROM; empty = let the tool choose")
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
-    build(a.images, a.outdir, a.name, a.alpha, a.flip_y, a.moduleonly)
+    build(a.images, a.outdir, a.name, a.alpha, a.flip_y, a.moduleonly, a.romstyle)
 
 
 if __name__ == "__main__":

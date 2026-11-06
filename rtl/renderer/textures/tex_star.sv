@@ -28,60 +28,85 @@ module tex_star #(
 
     localparam int IMAGE_WIDTH  = 9;
     localparam int IMAGE_HEIGHT = 9;
-    localparam int UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
+    localparam int UY_W         = 4;
+    localparam int NFRAMES      = 3;
+    localparam int ROM_ROWS     = 1 << UY_W;   // rows of one frame in the ROM (padded)
+    localparam int FRAME_W      = 2;
 
-    // 1 = transparent. Row 0 is the bottom row (y grows upward).
-    // frame 0
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F0 [IMAGE_HEIGHT] = '{
-        9'b111101111,  // row 0
-        9'b111101111,  // row 1
-        9'b111101111,  // row 2
-        9'b111000111,  // row 3
-        9'b000000000,  // row 4
-        9'b111000111,  // row 5
-        9'b111101111,  // row 6
-        9'b111101111,  // row 7
-        9'b111101111   // row 8
+    // ROM, initialised in place: 1 = transparent, one entry per row, address = {frame, row}.
+    // Row 0 is the bottom row (y grows upward).
+    logic [IMAGE_WIDTH-1:0] rom [48] = '{
+        9'b111101111,  // frame 0 row 0
+        9'b111101111,  // frame 0 row 1
+        9'b111101111,  // frame 0 row 2
+        9'b111000111,  // frame 0 row 3
+        9'b000000000,  // frame 0 row 4
+        9'b111000111,  // frame 0 row 5
+        9'b111101111,  // frame 0 row 6
+        9'b111101111,  // frame 0 row 7
+        9'b111101111,  // frame 0 row 8
+        9'b111111111,  // frame 0 row 9
+        9'b111111111,  // frame 0 row 10
+        9'b111111111,  // frame 0 row 11
+        9'b111111111,  // frame 0 row 12
+        9'b111111111,  // frame 0 row 13
+        9'b111111111,  // frame 0 row 14
+        9'b111111111,  // frame 0 row 15
+        9'b111101111,  // frame 1 row 0
+        9'b101101101,  // frame 1 row 1
+        9'b111101111,  // frame 1 row 2
+        9'b111000111,  // frame 1 row 3
+        9'b000000000,  // frame 1 row 4
+        9'b111000111,  // frame 1 row 5
+        9'b111101111,  // frame 1 row 6
+        9'b101101101,  // frame 1 row 7
+        9'b111101111,  // frame 1 row 8
+        9'b111111111,  // frame 1 row 9
+        9'b111111111,  // frame 1 row 10
+        9'b111111111,  // frame 1 row 11
+        9'b111111111,  // frame 1 row 12
+        9'b111111111,  // frame 1 row 13
+        9'b111111111,  // frame 1 row 14
+        9'b111111111,  // frame 1 row 15
+        9'b111101111,  // frame 2 row 0
+        9'b111101111,  // frame 2 row 1
+        9'b110101011,  // frame 2 row 2
+        9'b111000111,  // frame 2 row 3
+        9'b000000000,  // frame 2 row 4
+        9'b111000111,  // frame 2 row 5
+        9'b110101011,  // frame 2 row 6
+        9'b111101111,  // frame 2 row 7
+        9'b111101111,  // frame 2 row 8
+        9'b111111111,  // frame 2 row 9
+        9'b111111111,  // frame 2 row 10
+        9'b111111111,  // frame 2 row 11
+        9'b111111111,  // frame 2 row 12
+        9'b111111111,  // frame 2 row 13
+        9'b111111111,  // frame 2 row 14
+        9'b111111111   // frame 2 row 15
     };
 
-    // frame 1
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F1 [IMAGE_HEIGHT] = '{
-        9'b111101111,  // row 0
-        9'b101101101,  // row 1
-        9'b111101111,  // row 2
-        9'b111000111,  // row 3
-        9'b000000000,  // row 4
-        9'b111000111,  // row 5
-        9'b111101111,  // row 6
-        9'b101101101,  // row 7
-        9'b111101111   // row 8
-    };
-
-    // frame 2
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F2 [IMAGE_HEIGHT] = '{
-        9'b111101111,  // row 0
-        9'b111101111,  // row 1
-        9'b110101011,  // row 2
-        9'b111000111,  // row 3
-        9'b000000000,  // row 4
-        9'b111000111,  // row 5
-        9'b110101011,  // row 6
-        9'b111101111,  // row 7
-        9'b111101111   // row 8
-    };
-
+    logic [UY_W-1:0]        uy;          // row asked by the controller (combinational)
+    logic [IMAGE_WIDTH-1:0] rom_q;       // the row, one clock later
     logic [IMAGE_WIDTH-1:0] hline_trnsp;
-    logic [UY_W-1:0]        uy;
 
-    always_comb begin
-        hline_trnsp = '1;  // past the last frame: blank
-        case (i_frame)
-            2'd0: hline_trnsp = TRNSP_LUT_F0[uy];
-            2'd1: hline_trnsp = TRNSP_LUT_F1[uy];
-            2'd2: hline_trnsp = TRNSP_LUT_F2[uy];
-            default: ;
-        endcase
+    logic                    frame_ok, frame_ok_q;
+    logic [FRAME_W+UY_W-1:0] rom_addr;
+
+    assign frame_ok = (i_frame < NFRAMES);
+    assign rom_addr = frame_ok ? {i_frame, uy} : '0;
+
+    always_ff @(posedge i_clk) begin
+        frame_ok_q <= frame_ok;
     end
+
+    // Synchronous read: the row asked now is back next clock, together with the controller's
+    // second stage. `i_frame` has to come with `i_px` / `i_tx`.
+    always_ff @(posedge i_clk) begin
+        rom_q <= rom[rom_addr];
+    end
+
+    assign hline_trnsp = frame_ok_q ? rom_q : '1;   // past the last frame: blank
 
     texture_controller #(
         .IMAGE_WIDTH  (IMAGE_WIDTH),

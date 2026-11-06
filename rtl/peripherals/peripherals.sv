@@ -5,8 +5,8 @@ import dino_pkg::*;
 // =============================================================================
 
 module peripherals#(
-    parameter   KEYBOARD_SCAN_CODE = 1'b1,
-                SAMPLE_WIDTH       = AU_SAMPLE_WIDTH
+    parameter  int KEYBOARD_SCAN_CODE = 1'b1,
+               int SAMPLE_WIDTH       = AU_SAMPLE_WIDTH
 ) (
     input i_clk,
     input i_rst,

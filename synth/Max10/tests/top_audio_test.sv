@@ -106,23 +106,23 @@ module top_audio_test (
     end
 
     // ----------------------------------------------------------------- //
-    // Phase accumulator: the phase makes a whole turn (2**PHASE_W) per period of the wave
+    // Phase accumulator: the phase makes a whole turn (2**PHASE_WIDTH) per period of the wave
     // ----------------------------------------------------------------- //
 
-    localparam PHASE_W = 32;
+    localparam PHASE_WIDTH = 32;
 
     // phase step per sample of a wave of `freq` Hz; a sample comes every SAMPLE_DIV / CLOCK_HS seconds
-    function automatic logic[PHASE_W-1: 0] phase_step(input int freq);
-        phase_step = PHASE_W'((longint'(freq) * SAMPLE_DIV << PHASE_W) / CLOCK_HS);
+    function automatic logic[PHASE_WIDTH-1: 0] phase_step(input int freq);
+        phase_step = PHASE_WIDTH'((longint'(freq) * SAMPLE_DIV << PHASE_WIDTH) / CLOCK_HS);
     endfunction
 
-    localparam logic[PHASE_W-1: 0] STEP_220  = phase_step(220);
-    localparam logic[PHASE_W-1: 0] STEP_440  = phase_step(440);
-    localparam logic[PHASE_W-1: 0] STEP_880  = phase_step(880);
-    localparam logic[PHASE_W-1: 0] STEP_1760 = phase_step(1760);
+    localparam logic[PHASE_WIDTH-1: 0] STEP_220  = phase_step(220);
+    localparam logic[PHASE_WIDTH-1: 0] STEP_440  = phase_step(440);
+    localparam logic[PHASE_WIDTH-1: 0] STEP_880  = phase_step(880);
+    localparam logic[PHASE_WIDTH-1: 0] STEP_1760 = phase_step(1760);
 
-    logic[PHASE_W-1: 0] phase;
-    logic[PHASE_W-1: 0] step;
+    logic[PHASE_WIDTH-1: 0] phase;
+    logic[PHASE_WIDTH-1: 0] step;
 
     always_comb begin
         case(i_SW[SW_FREQ +: 2])
@@ -142,41 +142,41 @@ module top_audio_test (
 
     // ----------------------------------------------------------------- //
     // Waves, +-1.0 (= 1 << AU_SAMPLE_FRACT_WIDTH) is the full scale.
-    // `ph` is the top PH_W bits of the phase: the sign is the top bit, `x` is the position in the half period
+    // `ph` is the top PH_WIDTH bits of the phase: the sign is the top bit, `x` is the position in the half period
     // ----------------------------------------------------------------- //
 
-    localparam PH_W  = 12;
-    localparam X_W   = PH_W - 1;
+    localparam PH_WIDTH  = 12;
+    localparam X_WIDTH   = PH_WIDTH - 1;
     localparam ONE   = 1 << AU_SAMPLE_FRACT_WIDTH;
 
-    localparam TRI_SHIFT  = AU_SAMPLE_FRACT_WIDTH - (X_W - 1);   // the triangle spans +-2**(X_W-1)
-    localparam SINE_SHIFT = 2 * (X_W - 1) - AU_SAMPLE_FRACT_WIDTH;  // x*(2**X_W - x) peaks at 2**(2*(X_W-1))
+    localparam TRI_SHIFT  = AU_SAMPLE_FRACT_WIDTH - (X_WIDTH - 1);   // the triangle spans +-2**(X_WIDTH-1)
+    localparam SINE_SHIFT = 2 * (X_WIDTH - 1) - AU_SAMPLE_FRACT_WIDTH;  // x*(2**X_WIDTH - x) peaks at 2**(2*(X_WIDTH-1))
 
     initial begin
         assert (TRI_SHIFT >= 0 && SINE_SHIFT >= 0)
-            else $error("top_audio_test: AU_SAMPLE_FRACT_WIDTH (%0d) is out of range for PH_W (%0d)", AU_SAMPLE_FRACT_WIDTH, PH_W);
+            else $error("top_audio_test: AU_SAMPLE_FRACT_WIDTH (%0d) is out of range for PH_WIDTH (%0d)", AU_SAMPLE_FRACT_WIDTH, PH_WIDTH);
     end
 
     typedef logic signed[AU_SAMPLE_WIDTH-1: 0] sample_t;
 
-    logic[PH_W-1: 0] ph;
+    logic[PH_WIDTH-1: 0] ph;
     logic            neg;
-    logic[X_W-1: 0]  x;
+    logic[X_WIDTH-1: 0]  x;
 
     sample_t wave_triangle, wave_sine, wave_square;
 
-    logic[2*X_W-1: 0] parabola;
+    logic[2*X_WIDTH-1: 0] parabola;
     sample_t          sine_abs;
 
-    assign ph  = phase[PHASE_W-1 -: PH_W];
-    assign neg = ph[PH_W-1];
-    assign x   = ph[X_W-1: 0];
+    assign ph  = phase[PHASE_WIDTH-1 -: PH_WIDTH];
+    assign neg = ph[PH_WIDTH-1];
+    assign x   = ph[X_WIDTH-1: 0];
 
     // up and down: x rises in the first half period, falls in the second, then centered around 0
-    assign wave_triangle = (sample_t'({1'b0, neg ? ~x : x}) - sample_t'(1 << (X_W - 1))) <<< TRI_SHIFT;
+    assign wave_triangle = (sample_t'({1'b0, neg ? ~x : x}) - sample_t'(1 << (X_WIDTH - 1))) <<< TRI_SHIFT;
 
     // 4 * t * (1 - t) per half period: a parabola that is close to sine, mirrored for the second half
-    assign parabola      = x * (2*X_W)'((1 << X_W) - x);
+    assign parabola      = x * (2*X_WIDTH)'((1 << X_WIDTH) - x);
     assign sine_abs      = sample_t'(parabola >> SINE_SHIFT);
     assign wave_sine     = neg ? -sine_abs : sine_abs;
 

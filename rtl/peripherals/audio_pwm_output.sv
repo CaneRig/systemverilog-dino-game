@@ -57,17 +57,18 @@ module audio_pwm_output #(
     // ----------------------------------------------------------------- //
     // Sample -> duty: scale the full scale (+-1.0) to +-2**(PWM_WIDTH-1), clamp, make unsigned
     // ----------------------------------------------------------------- //
-    localparam int SCALED_W = SAMPLE_WIDTH + PWM_WIDTH + 1;
-    localparam logic signed[SCALED_W-1: 0] HALF = SCALED_W'(1) <<< (PWM_WIDTH - 1);
+    localparam int SCALED_WIDTH = SAMPLE_WIDTH + PWM_WIDTH + 1;
+    localparam logic signed[SCALED_WIDTH-1: 0] HALF = SCALED_WIDTH'(1) <<< (PWM_WIDTH - 1);
 
-    logic signed[SCALED_W-1: 0] sample_ext;
-    logic signed[SCALED_W-1: 0] scaled;
-    logic signed[SCALED_W-1: 0] clamped;
-    logic[PWM_WIDTH-1: 0]       duty_next;
-    logic[PWM_WIDTH-1: 0]       duty;
+    logic signed[SCALED_WIDTH-1: 0] sample_ext;
+    logic signed[SCALED_WIDTH-1: 0] scaled;
+    logic signed[SCALED_WIDTH-1: 0] clamped;
+    
+    logic[PWM_WIDTH-1: 0] duty_next;
+    logic[PWM_WIDTH-1: 0] duty;
 
     always_comb begin
-        sample_ext = SCALED_W'(i_sample);
+        sample_ext = SCALED_WIDTH'(i_sample);
         scaled     = (sample_ext <<< (PWM_WIDTH - 1)) >>> SAMPLE_FRACT_WIDTH;
 
         if (scaled > HALF - 1)      clamped = HALF - 1;

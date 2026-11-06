@@ -27,11 +27,11 @@ module tex_cloud #(
 
     localparam int IMAGE_WIDTH  = 45;
     localparam int IMAGE_HEIGHT = 13;
-    localparam int UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
+    localparam int UY_W         = 4;
 
-    // 1 = transparent. Row 0 is the bottom row (y grows upward).
-    // frame 0
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT [IMAGE_HEIGHT] = '{
+    // ROM, initialised in place: 1 = transparent, one entry per row, address = row.
+    // Row 0 is the bottom row (y grows upward).
+    logic [IMAGE_WIDTH-1:0] rom [13] = '{
         45'b001111111100000000000000000000000000000000000,  // row 0
         45'b100100111011111111111111111111111111111111111,  // row 1
         45'b111110111111111111111111111111111111111111110,  // row 2
@@ -47,12 +47,21 @@ module tex_cloud #(
         45'b111111111111111111111111100001111111111111111   // row 12
     };
 
+    logic [UY_W-1:0]        uy;          // row asked by the controller (combinational)
+    logic [IMAGE_WIDTH-1:0] rom_q;       // the row, one clock later
     logic [IMAGE_WIDTH-1:0] hline_trnsp;
-    logic [UY_W-1:0]        uy;
 
-    always_comb begin
-        hline_trnsp = TRNSP_LUT[uy];
+    logic [UY_W-1:0] rom_addr;
+
+    assign rom_addr = uy;
+
+    // Synchronous read: the row asked now is back next clock, together with the controller's
+    // second stage. `i_frame` has to come with `i_px` / `i_tx`.
+    always_ff @(posedge i_clk) begin
+        rom_q <= rom[rom_addr];
     end
+
+    assign hline_trnsp = rom_q;
 
     texture_controller #(
         .IMAGE_WIDTH  (IMAGE_WIDTH),

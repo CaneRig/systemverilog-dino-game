@@ -42,9 +42,9 @@ module texture_multiplexer #(
     localparam int INTERSECT_HORIZONTAL = 2;
 
     // Signed work width, same as in texture_controller: a negative origin must not wrap
-    localparam int TX_INT_W = COORD_WIDTH - FRACTIONAL_PART_WIDTH;
-    localparam int DW       = ((SCREEN_COORD_WIDTH > TX_INT_W) ? SCREEN_COORD_WIDTH
-                                                               : TX_INT_W) + 2;
+    localparam int TX_INT_WIDTH = COORD_WIDTH - FRACTIONAL_PART_WIDTH;
+    localparam int DELTA_WIDTH  = ((SCREEN_COORD_WIDTH > TX_INT_WIDTH) ? SCREEN_COORD_WIDTH
+                                                               : TX_INT_WIDTH) + 2;
 
     // ----------------------------------------------------------------- //
     // Compute intersections
@@ -61,17 +61,17 @@ module texture_multiplexer #(
 
             if (INTERSECT_MODE != INTERSECT_VERTICAL) begin
                 // pixel position inside of the rect (pixel - origin)
-                logic signed [DW-1: 0] dx;
-                assign dx    = DW'(signed'({1'b0, i_px})) - DW'($signed(i_txs[i]) >>> FRACTIONAL_PART_WIDTH);
-                assign hit_x = (dx >= 0) && (dx < DW'(TEX_WIDTH));
+                logic signed [DELTA_WIDTH-1: 0] dx;
+                assign dx    = DELTA_WIDTH'(signed'({1'b0, i_px})) - DELTA_WIDTH'($signed(i_txs[i]) >>> FRACTIONAL_PART_WIDTH);
+                assign hit_x = (dx >= 0) && (dx < DELTA_WIDTH'(TEX_WIDTH));
             end else begin
                 assign hit_x = 1'b1;
             end
 
             if (INTERSECT_MODE != INTERSECT_HORIZONTAL) begin
-                logic signed [DW-1: 0] dy;
-                assign dy    = DW'(signed'({1'b0, i_py})) - DW'($signed(i_tys[i]) >>> FRACTIONAL_PART_WIDTH);
-                assign hit_y = (dy >= 0) && (dy < DW'(TEX_HEIGHT));
+                logic signed [DELTA_WIDTH-1: 0] dy;
+                assign dy    = DELTA_WIDTH'(signed'({1'b0, i_py})) - DELTA_WIDTH'($signed(i_tys[i]) >>> FRACTIONAL_PART_WIDTH);
+                assign hit_y = (dy >= 0) && (dy < DELTA_WIDTH'(TEX_HEIGHT));
             end else begin
                 assign hit_y = 1'b1;
             end

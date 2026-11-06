@@ -46,23 +46,22 @@ module obsticle_generator
     // ----------------------------------------------------------------- //
     // Local sizes
     // ----------------------------------------------------------------- //
-    localparam int NUM_TYPES  = 8;                     // rows of the table below
-    localparam int TYPE_IDX_W = $clog2(NUM_TYPES);     // 3
-    localparam int SLOT_IDX_W = $clog2(OBSTICLE_COUNT);
-    localparam int F          = FRACTIONAL_PART_WIDTH;
+    localparam int NUM_TYPES      = 8;                     // rows of the table below
+    localparam int TYPE_IDX_WIDTH = $clog2(NUM_TYPES);     // 3
+    localparam int SLOT_IDX_WIDTH = $clog2(OBSTICLE_COUNT);
 
     // The internal x needs more head-room than COORD_WIDTH: it goes negative while an obstacle leaves the screen, and gaps reach ~1700 px.
-    localparam int X_INT_W = 13;
-    localparam int X_WIDTH = X_INT_W + F;              // 19, signed
-    localparam int GAP_W   = X_WIDTH;                  // unsigned
-    localparam int RND_W   = 16;                       // random bits per draw
+    localparam int X_INT_WIDTH = 13;
+    localparam int X_WIDTH     = X_INT_WIDTH + FRACTIONAL_PART_WIDTH;              // 19, signed
+    localparam int GAP_WIDTH   = X_WIDTH;                  // unsigned
+    localparam int RND_WIDTH   = 16;                       // random bits per draw
 
     localparam logic [COORD_WIDTH-1: 0]    COORD_MAX = '1;
     // Any code outside texture_t means "draw nothing"; used for free slots, because o_renderers has no per-slot valid bit.
     localparam logic [TEXTURE_WIDTH-1: 0]  TEX_NONE                  = '1;
     localparam logic signed [X_WIDTH-1: 0] SCREEN_FX                 = X_WIDTH'(SCREEN_WIDTH * MANTISSA);
-    localparam logic signed [X_WIDTH: 0]   SCREEN_FX_S               = (X_WIDTH+1)'(SCREEN_WIDTH * MANTISSA);
-    localparam logic signed [X_WIDTH: 0]   COORD_MAX_S               = (X_WIDTH+1)'((1 << COORD_WIDTH) - 1);
+    localparam logic signed [X_WIDTH  : 0] SCREEN_FX_S               = (X_WIDTH+1)'(SCREEN_WIDTH * MANTISSA);
+    localparam logic signed [X_WIDTH  : 0] COORD_MAX_S               = (X_WIDTH+1)'((1 << COORD_WIDTH) - 1);
     localparam logic [SPEED_WIDTH-1: 0]    LARGE_CACTUS_MIN_SPEED    = SPEED_WIDTH'(MANTISSA * 4);          // 4.0
     localparam logic [SPEED_WIDTH-1: 0]    LARGE_X3_CACTUSS_MIN_SPEED= SPEED_WIDTH'(MANTISSA * 25 / 6);     // 4.3
     localparam logic [SPEED_WIDTH-1: 0]    PTERO_MIN_SPEED           = SPEED_WIDTH'(MANTISSA * 5);     // 8.5
@@ -72,7 +71,7 @@ module obsticle_generator
     // ----------------------------------------------------------------- //
     // Obstacle LUT's
     // ----------------------------------------------------------------- //
-    function automatic logic [7: 0] obs_width(input logic [TYPE_IDX_W-1: 0] id);
+    function automatic logic [7: 0] obs_width(input logic [TYPE_IDX_WIDTH-1: 0] id);
         case (id)
             3'd0: obs_width     = 8'd16;   // small cactus x1
             3'd1: obs_width     = 8'd33;   // small cactus x2
@@ -83,7 +82,7 @@ module obsticle_generator
         endcase
     endfunction
 
-    function automatic logic [7: 0] obs_height(input logic [TYPE_IDX_W-1: 0] id);
+    function automatic logic [7: 0] obs_height(input logic [TYPE_IDX_WIDTH-1: 0] id);
         case (id)
             3'd0: obs_height     = 8'd33;   // small cactus x1
             3'd1: obs_height     = 8'd33;   // small cactus x2
@@ -95,7 +94,7 @@ module obsticle_generator
     endfunction
 
     // bottom edge of the sprite above the ground line
-    function automatic logic [7: 0] obs_y(input logic [TYPE_IDX_W-1: 0] id);
+    function automatic logic [7: 0] obs_y(input logic [TYPE_IDX_WIDTH-1: 0] id);
         case (id)
             3'd5: obs_y = 8'd40;   // high flight
             3'd6: obs_y = 8'd19;   // middle flight
@@ -104,11 +103,11 @@ module obsticle_generator
         endcase
     endfunction
 
-    function automatic logic [7: 0] obs_min_gap(input logic [TYPE_IDX_W-1: 0] id);
+    function automatic logic [7: 0] obs_min_gap(input logic [TYPE_IDX_WIDTH-1: 0] id);
         obs_min_gap = (id >= 3'd5) ? 8'd150 : 8'd100;
     endfunction
 
-    function automatic logic [SPEED_WIDTH-1: 0] obs_min_speed(input logic [TYPE_IDX_W-1: 0] id);
+    function automatic logic [SPEED_WIDTH-1: 0] obs_min_speed(input logic [TYPE_IDX_WIDTH-1: 0] id);
         case (id)
             3'd0, 3'd1: obs_min_speed = SPEED_WIDTH'(0);            // small cactus x1, x2
             3'd2, 3'd3: obs_min_speed = LARGE_CACTUS_MIN_SPEED;     // large cactus x1, x2
@@ -117,7 +116,7 @@ module obsticle_generator
         endcase
     endfunction
 
-    function automatic logic [TEXTURE_WIDTH-1: 0] obs_texture(input logic [TYPE_IDX_W-1: 0] id);
+    function automatic logic [TEXTURE_WIDTH-1: 0] obs_texture(input logic [TYPE_IDX_WIDTH-1: 0] id);
         case (id)
             3'd0:       obs_texture = TEX_CACTUS_SMALL_1;
             3'd1:       obs_texture = TEX_CACTUS_SMALL_2;
@@ -129,20 +128,20 @@ module obsticle_generator
     endfunction
 
     // width in fixed point, widened to the internal position width (never < 0)
-    function automatic logic signed [X_WIDTH-1: 0] width_fx(input logic [TYPE_IDX_W-1: 0] id);
-        width_fx = X_WIDTH'(obs_width(id)) <<< F;
+    function automatic logic signed [X_WIDTH-1: 0] width_fx(input logic [TYPE_IDX_WIDTH-1: 0] id);
+        width_fx = X_WIDTH'(obs_width(id)) <<< FRACTIONAL_PART_WIDTH;
     endfunction
 
     // ----------------------------------------------------------------- //
     // Obstacle slots. Order inside the array does not matter: the collider and the renderer treat every slot independently, and `last_idx` remembers which slot holds the right-most (most recently spawned) obstacle.
     // ----------------------------------------------------------------- //
-    logic signed [X_WIDTH-1: 0]        obs_x    [OBSTICLE_COUNT];
-    logic        [TYPE_IDX_W-1: 0]     obs_type [OBSTICLE_COUNT];
-    logic        [GAP_W-1: 0]          obs_gap  [OBSTICLE_COUNT];
+    logic signed [X_WIDTH       -1: 0] obs_x    [OBSTICLE_COUNT];
+    logic        [TYPE_IDX_WIDTH-1: 0] obs_type [OBSTICLE_COUNT];
+    logic        [GAP_WIDTH     -1: 0] obs_gap  [OBSTICLE_COUNT];
     logic        [OBSTICLE_COUNT-1: 0] obs_active;
-    logic        [SLOT_IDX_W-1: 0]     last_idx;
+    logic        [SLOT_IDX_WIDTH-1: 0] last_idx;
 
-    logic signed [X_WIDTH-1: 0]        nx_x     [OBSTICLE_COUNT];
+    logic signed [X_WIDTH       -1: 0] nx_x     [OBSTICLE_COUNT];
     logic        [OBSTICLE_COUNT-1: 0] nx_active;
 
     logic signed [X_WIDTH-1: 0] speed_fx;
@@ -182,7 +181,7 @@ module obsticle_generator
     end
 
     // stage 2: free slot lookup (lowest free index wins) and the last obstacle's terms
-    logic [SLOT_IDX_W-1: 0]     free_idx_c;
+    logic [SLOT_IDX_WIDTH-1: 0]     free_idx_c;
     logic                       free_found_c;
 
     always_comb begin
@@ -190,13 +189,13 @@ module obsticle_generator
         free_found_c = 1'b0;
         for (int i = OBSTICLE_COUNT-1; i >= 0; i--) begin
             if (!nx_active_q[i]) begin
-                free_idx_c   = SLOT_IDX_W'(i);
+                free_idx_c   = SLOT_IDX_WIDTH'(i);
                 free_found_c = 1'b1;
             end
         end
     end
 
-    logic [SLOT_IDX_W-1: 0]     free_idx_s2, free_idx_s3;
+    logic [SLOT_IDX_WIDTH-1: 0] free_idx_s2, free_idx_s3;
     logic                       free_found_s2, free_found_s3;
     logic                       empty_s2;
     logic signed [X_WIDTH: 0]   last_x_s2, last_w_s2, last_gap_s2;
@@ -223,7 +222,7 @@ module obsticle_generator
 
     // stage 4: the decision (free_idx / free_found are the registered lookup results)
     logic                       spawn_req;
-    logic [SLOT_IDX_W-1: 0]     free_idx;
+    logic [SLOT_IDX_WIDTH-1: 0]     free_idx;
     logic                       free_found;
 
     always_ff @(posedge i_clk) begin
@@ -262,10 +261,10 @@ module obsticle_generator
         .o_value    (rnd_gap_raw)
     );
 
-    logic [RND_W-1: 0] rnd_type_c;
-    logic [RND_W-1: 0] rnd_gap_c;
-    assign rnd_type_c = rnd_type_raw[31 -: RND_W];
-    assign rnd_gap_c  = rnd_gap_raw [31 -: RND_W];
+    logic [RND_WIDTH-1: 0] rnd_type_c;
+    logic [RND_WIDTH-1: 0] rnd_gap_c;
+    assign rnd_type_c = rnd_type_raw[31 -: RND_WIDTH];
+    assign rnd_gap_c  = rnd_gap_raw [31 -: RND_WIDTH];
 
     // ----------------------------------------------------------------- //
     // Type selection and gap: rand(0, get_max_obs_by_speed(speed)), then
@@ -278,28 +277,28 @@ module obsticle_generator
     // synthesis.
     // ----------------------------------------------------------------- //
     typedef struct packed {
-        logic [SPEED_WIDTH-1: 0]    speed;
-        logic [TYPE_IDX_W-1: 0]     max_type;
-        logic [RND_W-1: 0]          rnd_type;
-        logic [RND_W-1: 0]          rnd_gap;
-        logic [TYPE_IDX_W-1: 0]     sel_type;
-        logic [GAP_W-1: 0]          w_x_speed;      // width [px] * speed [px/tick, fixed point]
-        logic [GAP_W-1: 0]          min_gap_fx;
-        logic [GAP_W-1: 0]          gap_min;
-        logic [GAP_W+RND_W-1: 0]    gap_scaled;
-        logic [GAP_W-1: 0]          new_gap;
+        logic [SPEED_WIDTH        -1: 0] speed;
+        logic [TYPE_IDX_WIDTH     -1: 0] max_type;
+        logic [RND_WIDTH          -1: 0] rnd_type;
+        logic [RND_WIDTH          -1: 0] rnd_gap;
+        logic [TYPE_IDX_WIDTH     -1: 0] sel_type;
+        logic [GAP_WIDTH          -1: 0] w_x_speed;      // width [px] * speed [px/tick, fixed point]
+        logic [GAP_WIDTH          -1: 0] min_gap_fx;
+        logic [GAP_WIDTH          -1: 0] gap_min;
+        logic [GAP_WIDTH+RND_WIDTH-1: 0] gap_scaled;
+        logic [GAP_WIDTH          -1: 0] new_gap;
     } gap_pipe_t;
 
     gap_pipe_t gp1, gp2, gp3, gp4, gp5, gp6;
 
-    logic [TYPE_IDX_W-1: 0]     max_type_c;
+    logic [TYPE_IDX_WIDTH-1: 0]     max_type_c;
     always_comb begin
-        max_type_c = TYPE_IDX_W'(NUM_TYPES-1);
+        max_type_c = TYPE_IDX_WIDTH'(NUM_TYPES-1);
         if (SPEED_GATED_TYPES) begin
             max_type_c = '0;
             for (int i = 0; i < NUM_TYPES; i++)
-                if (obs_min_speed(TYPE_IDX_W'(i)) <= i_speed)
-                    max_type_c = TYPE_IDX_W'(i);
+                if (obs_min_speed(TYPE_IDX_WIDTH'(i)) <= i_speed)
+                    max_type_c = TYPE_IDX_WIDTH'(i);
         end
     end
 
@@ -307,15 +306,15 @@ module obsticle_generator
         // 1: speed -> highest legal type (comparator chain only)
         gp1 <= '{speed: i_speed, max_type: max_type_c, rnd_type: rnd_type_c, rnd_gap: rnd_gap_c, default: '0};
 
-        // 2: uniform over [0, max_type]  ==  (rnd * (max+1)) >> RND_W   (small multiplier alone)
+        // 2: uniform over [0, max_type]  ==  (rnd * (max+1)) >> RND_WIDTH   (small multiplier alone)
         gp2          <= gp1;
         // (widened first: a cast operand is self-determined, a 16 bit product would lose its top bits)
-        gp2.sel_type <= TYPE_IDX_W'(((RND_W+TYPE_IDX_W+1)'(gp1.rnd_type) * (RND_W+TYPE_IDX_W+1)'(gp1.max_type + 1'b1)) >> RND_W);
+        gp2.sel_type <= TYPE_IDX_WIDTH'(((RND_WIDTH+TYPE_IDX_WIDTH+1)'(gp1.rnd_type) * (RND_WIDTH+TYPE_IDX_WIDTH+1)'(gp1.max_type + 1'b1)) >> RND_WIDTH);
 
         // 3: table lookup feeding the width * speed multiplier
         gp3            <= gp2;
-        gp3.w_x_speed  <= GAP_W'(obs_width(gp2.sel_type)) * GAP_W'(gp2.speed);
-        gp3.min_gap_fx <= GAP_W'(obs_min_gap(gp2.sel_type)) <<< F;
+        gp3.w_x_speed  <= GAP_WIDTH'(obs_width(gp2.sel_type)) * GAP_WIDTH'(gp2.speed);
+        gp3.min_gap_fx <= GAP_WIDTH'(obs_min_gap(gp2.sel_type)) <<< FRACTIONAL_PART_WIDTH;
 
         // 4: minimum gap
         gp4         <= gp3;
@@ -327,16 +326,16 @@ module obsticle_generator
 
         // 6: final gap
         gp6         <= gp5;
-        gp6.new_gap <= gp5.gap_min + GAP_W'(gp5.gap_scaled >> RND_W);
+        gp6.new_gap <= gp5.gap_min + GAP_WIDTH'(gp5.gap_scaled >> RND_WIDTH);
     end
 
     // the values the write below uses, plus the probes of what they were computed from
-    logic [TYPE_IDX_W-1: 0]     sel_type;
-    logic [GAP_W-1: 0]          new_gap;
-    logic [GAP_W-1: 0]          gap_min;
-    logic [TYPE_IDX_W-1: 0]     max_type_idx;
-    logic [RND_W-1: 0]          rnd_type_used;
-    logic [RND_W-1: 0]          rnd_gap_used;
+    logic [TYPE_IDX_WIDTH-1: 0] sel_type;
+    logic [GAP_WIDTH     -1: 0] new_gap;
+    logic [GAP_WIDTH     -1: 0] gap_min;
+    logic [TYPE_IDX_WIDTH-1: 0] max_type_idx;
+    logic [RND_WIDTH     -1: 0] rnd_type_used;
+    logic [RND_WIDTH     -1: 0] rnd_gap_used;
 
     assign sel_type      = gp6.sel_type;
     assign new_gap       = gp6.new_gap;
@@ -360,7 +359,7 @@ module obsticle_generator
         end
         else if (i_tick) begin
             for (int i = 0; i < OBSTICLE_COUNT; i++) begin
-                if (spawn_now && (SLOT_IDX_W'(i) == free_idx)) begin
+                if (spawn_now && (SLOT_IDX_WIDTH'(i) == free_idx)) begin
                     obs_x[i]      <= SCREEN_FX;       // enters at the right edge
                     obs_type[i]   <= sel_type;
                     obs_gap[i]    <= new_gap;
@@ -408,8 +407,8 @@ module obsticle_generator
                           : (x_hi > COORD_MAX_S) ? COORD_MAX
                           : COORD_WIDTH'(x_hi);
 
-            assign y_lo_s = COORD_WIDTH'(obs_y(obs_type[g])) <<< F;
-            assign y_hi_s = COORD_WIDTH'(obs_y(obs_type[g]) + obs_height(obs_type[g])) <<< F;
+            assign y_lo_s = COORD_WIDTH'(obs_y(obs_type[g])) <<< FRACTIONAL_PART_WIDTH;
+            assign y_hi_s = COORD_WIDTH'(obs_y(obs_type[g]) + obs_height(obs_type[g])) <<< FRACTIONAL_PART_WIDTH;
 
             assign o_obsticles[g] = {x_lo_s, x_hi_s, y_lo_s, y_hi_s};
 

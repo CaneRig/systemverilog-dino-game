@@ -8,7 +8,7 @@ import dino_pkg::*;
 // =============================================================================
 
 module points_overlay#(
-    parameter           LAYER_COUNT = 2
+    parameter int LAYER_COUNT = 2
 ) (
     input               i_clk,
     input               i_rst,

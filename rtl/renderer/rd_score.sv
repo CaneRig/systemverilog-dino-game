@@ -46,9 +46,9 @@ module rd_score #(
     localparam int GLYPH_H       = 11;
     localparam int MARGIN        = 10;
 
-    localparam int DIGIT_FRAME_W = $bits(TEX_ANIM_NUMBER);
-    localparam int TEX_LATENCY   = 2;  // tex_number: i_valid -> o_valid
-    localparam int LATENCY       = 3;  // x rounds / rd_number's multiplexer (1) + tex_number
+    localparam int DIGIT_FRAME_WIDTH = $bits(TEX_ANIM_NUMBER);
+    localparam int TEX_LATENCY       = 2;  // tex_number: i_valid -> o_valid
+    localparam int LATENCY           = 3;  // x rounds / rd_number's multiplexer (1) + tex_number
 
     // Layout, in glyph cells from the left edge: "HI" _ hiscore _ score
     localparam int HI_CELLS      = 2;
@@ -94,7 +94,7 @@ module rd_score #(
     logic [SCREEN_COORD_WIDTH-1: 0] hig_py, cur_py;
     logic [COORD_WIDTH-1       : 0] hig_tx, cur_tx;
     logic [COORD_WIDTH-1       : 0] hig_ty, cur_ty;
-    logic [DIGIT_FRAME_W-1     : 0] hig_frame, cur_frame;
+    logic [DIGIT_FRAME_WIDTH-1 : 0] hig_frame, cur_frame;
     logic                           hig_hit, cur_hit;
 
     rd_number #(
@@ -181,7 +181,7 @@ module rd_score #(
     logic [SCREEN_COORD_WIDTH-1: 0] sel_py;
     logic [COORD_WIDTH-1       : 0] sel_tx;
     logic [COORD_WIDTH-1       : 0] sel_ty;
-    logic [DIGIT_FRAME_W-1     : 0] sel_frame;
+    logic [DIGIT_FRAME_WIDTH-1 : 0] sel_frame;
     logic                           sel_hit;
 
     always_comb begin
@@ -207,19 +207,10 @@ module rd_score #(
                 sel_py    = py_q;
                 sel_tx    = hi_is_i_q ? to_fx(HI_I_X) : to_fx(HI_H_X);
                 sel_ty    = to_fx(ORIGIN_Y);
-                sel_frame = hi_is_i_q ? DIGIT_FRAME_W'(TEX_ANIM_NUMBER_I) : DIGIT_FRAME_W'(TEX_ANIM_NUMBER_H);
+                sel_frame = hi_is_i_q ? DIGIT_FRAME_WIDTH'(TEX_ANIM_NUMBER_I) : DIGIT_FRAME_WIDTH'(TEX_ANIM_NUMBER_H);
                 sel_hit   = hi_hit_q;
             end
         endcase
-    end
-
-    // tex_number picks the LUT with `i_frame` in its second stage (next to the registered row address `uy`), so the
-    // glyph has to arrive one clock after the pixel / origin
-    logic [DIGIT_FRAME_W-1: 0] sel_frame_d;
-
-    always_ff @(posedge i_clk) begin
-        if (i_rst) sel_frame_d <= '0;
-        else       sel_frame_d <= sel_frame;
     end
 
     // ----------------------------------------------------------------- //
@@ -237,25 +228,25 @@ module rd_score #(
         .i_py    (sel_py),
         .i_tx    (sel_tx),
         .i_ty    (sel_ty),
-        .i_frame (sel_frame_d),
+        .i_frame (sel_frame),
         .o_color (num_color),
         .o_valid (num_valid),
         .o_trnsp (num_trnsp)
     );
 
     // "something is drawn under this pixel" travels next to the texture and masks its output
-    logic [TEX_LATENCY-1: 0] sel_hit_d;
+    logic [TEX_LATENCY-1: 0] sel_hit_delayed;
 
     always_ff @(posedge i_clk) begin
-        if (i_rst) sel_hit_d <= '0;
-        else       sel_hit_d <= {sel_hit_d, sel_hit};
+        if (i_rst) sel_hit_delayed <= '0;
+        else       sel_hit_delayed <= {sel_hit_delayed, sel_hit};
     end
 
     always_comb begin
         o_color = SCREEN_COLOR_NONE;
         o_trnsp = 1'b1;
 
-        if (sel_hit_d[TEX_LATENCY-1] && !num_trnsp) begin
+        if (sel_hit_delayed[TEX_LATENCY-1] && !num_trnsp) begin
             o_color = num_color;
             o_trnsp = 1'b0;
         end

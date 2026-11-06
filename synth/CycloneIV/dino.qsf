@@ -121,10 +121,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_s
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cloud_parts/tex_cloud_static.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cloud.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_game_over_parts/tex_game_over_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_game_over.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_paused_parts/tex_paused_static.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_paused.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_character.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_overlay_icon.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cacti_parts/tex_cacti_p0.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cacti.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ground_parts/tex_ground_static.sv

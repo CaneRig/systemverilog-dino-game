@@ -82,8 +82,8 @@ module rd_horizon_generator(
     logic           g_trnsp;
 
     // the horizon goes through the multiplexer first, so the ground waits MUX_LATENCY clocks for it
-    screen_color    g_color_d;
-    logic           g_trnsp_d;
+    screen_color    g_color_delayed;
+    logic           g_trnsp_delayed;
 
     tex_ground#(
         .TARGET_COLOR(TARGET_COLOR)
@@ -105,11 +105,11 @@ module rd_horizon_generator(
 
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
-            g_color_d <= SCREEN_COLOR_NONE;
-            g_trnsp_d <= 1'b1;
+            g_color_delayed <= SCREEN_COLOR_NONE;
+            g_trnsp_delayed <= 1'b1;
         end else begin
-            g_color_d <= g_color;
-            g_trnsp_d <= g_trnsp;
+            g_color_delayed <= g_color;
+            g_trnsp_delayed <= g_trnsp;
         end
     end
 
@@ -230,15 +230,6 @@ module rd_horizon_generator(
         .o_valid  (sel_valid)
     );
 
-    // tex_* picks the LUT with `i_frame` in its second stage (next to the registered row address `uy`), so the variant
-    // has to arrive one clock after the pixel / origin
-    logic [$bits(TEX_ANIM_HORIZON)-1: 0] sel_frame_d;
-
-    always_ff @(posedge i_clk) begin
-        if (i_rst) sel_frame_d <= '0;
-        else       sel_frame_d <= sel_frame;
-    end
-
     // The only horizon texture
     logic        m_valid;
     screen_color m_color;
@@ -257,7 +248,7 @@ module rd_horizon_generator(
         .i_tx(sel_tx),
         .i_ty(sel_ty),
 
-        .i_frame(sel_frame_d),
+        .i_frame(sel_frame),
 
         .o_valid (m_valid),
         .o_color (m_color),
@@ -265,26 +256,26 @@ module rd_horizon_generator(
     );
 
     // "no tile under this pixel" travels next to the texture and masks its output
-    logic [TEX_LATENCY-1: 0] sel_valid_d;
+    logic [TEX_LATENCY-1: 0] sel_valid_delayed;
 
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
-            sel_valid_d <= '0;
+            sel_valid_delayed <= '0;
         end else begin
-            sel_valid_d <= {sel_valid_d, sel_valid};
+            sel_valid_delayed <= {sel_valid_delayed, sel_valid};
         end
     end
 
     always_comb begin
         o_color = SCREEN_COLOR_NONE;
         o_trnsp = 1'b1;
-        if (sel_valid_d[TEX_LATENCY-1] && !m_trnsp) begin
+        if (sel_valid_delayed[TEX_LATENCY-1] && !m_trnsp) begin
             o_color = m_color;
             o_trnsp = 1'b0;
         end
 
-        if(!g_trnsp_d) begin
-            o_color = g_color_d;
+        if(!g_trnsp_delayed) begin
+            o_color = g_color_delayed;
             o_trnsp = '1;
         end
     end

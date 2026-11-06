@@ -28,222 +28,229 @@ module tex_number #(
 
     localparam int IMAGE_WIDTH  = 10;
     localparam int IMAGE_HEIGHT = 12;
-    localparam int UY_W         = (IMAGE_HEIGHT > 1) ? $clog2(IMAGE_HEIGHT) : 1;
+    localparam int UY_W         = 4;
+    localparam int NFRAMES      = 12;
+    localparam int ROM_ROWS     = 1 << UY_W;   // rows of one frame in the ROM (padded)
+    localparam int FRAME_W      = 4;
 
-    // 1 = transparent. Row 0 is the bottom row (y grows upward).
-    // frame 0
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F0 [IMAGE_HEIGHT] = '{
-        10'b1100001111,  // row 0
-        10'b1100001111,  // row 1
-        10'b1000110011,  // row 2
-        10'b0000110001,  // row 3
-        10'b0001110001,  // row 4
-        10'b0001110001,  // row 5
-        10'b0001110001,  // row 6
-        10'b0001110001,  // row 7
-        10'b1001100011,  // row 8
-        10'b1000000011,  // row 9
-        10'b1100001111,  // row 10
-        10'b1111111111   // row 11
+    // ROM, initialised in place: 1 = transparent, one entry per row, address = {frame, row}.
+    // Row 0 is the bottom row (y grows upward).
+    logic [IMAGE_WIDTH-1:0] rom [192] = '{
+        10'b1100001111,  // frame 0 row 0
+        10'b1100001111,  // frame 0 row 1
+        10'b1000110011,  // frame 0 row 2
+        10'b0000110001,  // frame 0 row 3
+        10'b0001110001,  // frame 0 row 4
+        10'b0001110001,  // frame 0 row 5
+        10'b0001110001,  // frame 0 row 6
+        10'b0001110001,  // frame 0 row 7
+        10'b1001100011,  // frame 0 row 8
+        10'b1000000011,  // frame 0 row 9
+        10'b1100001111,  // frame 0 row 10
+        10'b1111111111,  // frame 0 row 11
+        10'b1111111111,  // frame 0 row 12
+        10'b1111111111,  // frame 0 row 13
+        10'b1111111111,  // frame 0 row 14
+        10'b1111111111,  // frame 0 row 15
+        10'b0000000011,  // frame 1 row 0
+        10'b0000000011,  // frame 1 row 1
+        10'b1110011111,  // frame 1 row 2
+        10'b1110011111,  // frame 1 row 3
+        10'b1110011111,  // frame 1 row 4
+        10'b1110011111,  // frame 1 row 5
+        10'b1110011111,  // frame 1 row 6
+        10'b1110011111,  // frame 1 row 7
+        10'b1000011111,  // frame 1 row 8
+        10'b1000011111,  // frame 1 row 9
+        10'b1110011111,  // frame 1 row 10
+        10'b1111111111,  // frame 1 row 11
+        10'b1111111111,  // frame 1 row 12
+        10'b1111111111,  // frame 1 row 13
+        10'b1111111111,  // frame 1 row 14
+        10'b1111111111,  // frame 1 row 15
+        10'b0000000001,  // frame 2 row 0
+        10'b0000000001,  // frame 2 row 1
+        10'b0000111111,  // frame 2 row 2
+        10'b0000001111,  // frame 2 row 3
+        10'b1000001111,  // frame 2 row 4
+        10'b1100000011,  // frame 2 row 5
+        10'b1100000001,  // frame 2 row 6
+        10'b1111100001,  // frame 2 row 7
+        10'b0001110001,  // frame 2 row 8
+        10'b0000000001,  // frame 2 row 9
+        10'b1000000011,  // frame 2 row 10
+        10'b1111111111,  // frame 2 row 11
+        10'b1111111111,  // frame 2 row 12
+        10'b1111111111,  // frame 2 row 13
+        10'b1111111111,  // frame 2 row 14
+        10'b1111111111,  // frame 2 row 15
+        10'b1000000011,  // frame 3 row 0
+        10'b1000000011,  // frame 3 row 1
+        10'b0001110001,  // frame 3 row 2
+        10'b0001110001,  // frame 3 row 3
+        10'b1111110001,  // frame 3 row 4
+        10'b1100000011,  // frame 3 row 5
+        10'b1100000011,  // frame 3 row 6
+        10'b1111001111,  // frame 3 row 7
+        10'b1111100011,  // frame 3 row 8
+        10'b1000000001,  // frame 3 row 9
+        10'b1000000001,  // frame 3 row 10
+        10'b1111111111,  // frame 3 row 11
+        10'b1111111111,  // frame 3 row 12
+        10'b1111111111,  // frame 3 row 13
+        10'b1111111111,  // frame 3 row 14
+        10'b1111111111,  // frame 3 row 15
+        10'b1111100011,  // frame 4 row 0
+        10'b1111100011,  // frame 4 row 1
+        10'b1111100011,  // frame 4 row 2
+        10'b0000000001,  // frame 4 row 3
+        10'b0000000001,  // frame 4 row 4
+        10'b0001100011,  // frame 4 row 5
+        10'b0000100011,  // frame 4 row 6
+        10'b1000100011,  // frame 4 row 7
+        10'b1100000011,  // frame 4 row 8
+        10'b1100000011,  // frame 4 row 9
+        10'b1111000011,  // frame 4 row 10
+        10'b1111111111,  // frame 4 row 11
+        10'b1111111111,  // frame 4 row 12
+        10'b1111111111,  // frame 4 row 13
+        10'b1111111111,  // frame 4 row 14
+        10'b1111111111,  // frame 4 row 15
+        10'b1000000011,  // frame 5 row 0
+        10'b1000000011,  // frame 5 row 1
+        10'b0001110001,  // frame 5 row 2
+        10'b0001110001,  // frame 5 row 3
+        10'b1111110001,  // frame 5 row 4
+        10'b1111110001,  // frame 5 row 5
+        10'b0000000001,  // frame 5 row 6
+        10'b0000000011,  // frame 5 row 7
+        10'b0001111111,  // frame 5 row 8
+        10'b0000000011,  // frame 5 row 9
+        10'b0000000011,  // frame 5 row 10
+        10'b1111111111,  // frame 5 row 11
+        10'b1111111111,  // frame 5 row 12
+        10'b1111111111,  // frame 5 row 13
+        10'b1111111111,  // frame 5 row 14
+        10'b1111111111,  // frame 5 row 15
+        10'b1000000011,  // frame 6 row 0
+        10'b1000000011,  // frame 6 row 1
+        10'b0001110001,  // frame 6 row 2
+        10'b0001110001,  // frame 6 row 3
+        10'b0001110001,  // frame 6 row 4
+        10'b0000000011,  // frame 6 row 5
+        10'b0000000011,  // frame 6 row 6
+        10'b0001111111,  // frame 6 row 7
+        10'b1000111111,  // frame 6 row 8
+        10'b1000000011,  // frame 6 row 9
+        10'b1100000011,  // frame 6 row 10
+        10'b1111111111,  // frame 6 row 11
+        10'b1111111111,  // frame 6 row 12
+        10'b1111111111,  // frame 6 row 13
+        10'b1111111111,  // frame 6 row 14
+        10'b1111111111,  // frame 6 row 15
+        10'b1100011111,  // frame 7 row 0
+        10'b1100011111,  // frame 7 row 1
+        10'b1100011111,  // frame 7 row 2
+        10'b1100011111,  // frame 7 row 3
+        10'b1100011111,  // frame 7 row 4
+        10'b1111001111,  // frame 7 row 5
+        10'b1111000011,  // frame 7 row 6
+        10'b1111100011,  // frame 7 row 7
+        10'b0001110001,  // frame 7 row 8
+        10'b0000000001,  // frame 7 row 9
+        10'b0000000001,  // frame 7 row 10
+        10'b1111111111,  // frame 7 row 11
+        10'b1111111111,  // frame 7 row 12
+        10'b1111111111,  // frame 7 row 13
+        10'b1111111111,  // frame 7 row 14
+        10'b1111111111,  // frame 7 row 15
+        10'b1000000011,  // frame 8 row 0
+        10'b1000000011,  // frame 8 row 1
+        10'b0111110001,  // frame 8 row 2
+        10'b0111000001,  // frame 8 row 3
+        10'b0111000001,  // frame 8 row 4
+        10'b1000001111,  // frame 8 row 5
+        10'b0000000011,  // frame 8 row 6
+        10'b0000110011,  // frame 8 row 7
+        10'b0001110011,  // frame 8 row 8
+        10'b0000000011,  // frame 8 row 9
+        10'b1000001111,  // frame 8 row 10
+        10'b1111111111,  // frame 8 row 11
+        10'b1111111111,  // frame 8 row 12
+        10'b1111111111,  // frame 8 row 13
+        10'b1111111111,  // frame 8 row 14
+        10'b1111111111,  // frame 8 row 15
+        10'b1000001111,  // frame 9 row 0
+        10'b1000001111,  // frame 9 row 1
+        10'b1111100011,  // frame 9 row 2
+        10'b1111100001,  // frame 9 row 3
+        10'b1111110001,  // frame 9 row 4
+        10'b1000000001,  // frame 9 row 5
+        10'b0000000001,  // frame 9 row 6
+        10'b0001110001,  // frame 9 row 7
+        10'b0001110001,  // frame 9 row 8
+        10'b0000000001,  // frame 9 row 9
+        10'b1000000011,  // frame 9 row 10
+        10'b1111111111,  // frame 9 row 11
+        10'b1111111111,  // frame 9 row 12
+        10'b1111111111,  // frame 9 row 13
+        10'b1111111111,  // frame 9 row 14
+        10'b1111111111,  // frame 9 row 15
+        10'b0001110001,  // frame 10 row 0
+        10'b0001110001,  // frame 10 row 1
+        10'b0001110001,  // frame 10 row 2
+        10'b0001110001,  // frame 10 row 3
+        10'b0001110001,  // frame 10 row 4
+        10'b0000000001,  // frame 10 row 5
+        10'b0000000001,  // frame 10 row 6
+        10'b0001110001,  // frame 10 row 7
+        10'b0001110001,  // frame 10 row 8
+        10'b0001110001,  // frame 10 row 9
+        10'b0001110001,  // frame 10 row 10
+        10'b1111111111,  // frame 10 row 11
+        10'b1111111111,  // frame 10 row 12
+        10'b1111111111,  // frame 10 row 13
+        10'b1111111111,  // frame 10 row 14
+        10'b1111111111,  // frame 10 row 15
+        10'b0000000011,  // frame 11 row 0
+        10'b0000000011,  // frame 11 row 1
+        10'b1110011111,  // frame 11 row 2
+        10'b1110011111,  // frame 11 row 3
+        10'b1110011111,  // frame 11 row 4
+        10'b1110011111,  // frame 11 row 5
+        10'b1110011111,  // frame 11 row 6
+        10'b1110011111,  // frame 11 row 7
+        10'b1110011111,  // frame 11 row 8
+        10'b0000000011,  // frame 11 row 9
+        10'b0000000011,  // frame 11 row 10
+        10'b1111111111,  // frame 11 row 11
+        10'b1111111111,  // frame 11 row 12
+        10'b1111111111,  // frame 11 row 13
+        10'b1111111111,  // frame 11 row 14
+        10'b1111111111   // frame 11 row 15
     };
 
-    // frame 1
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F1 [IMAGE_HEIGHT] = '{
-        10'b0000000011,  // row 0
-        10'b0000000011,  // row 1
-        10'b1110011111,  // row 2
-        10'b1110011111,  // row 3
-        10'b1110011111,  // row 4
-        10'b1110011111,  // row 5
-        10'b1110011111,  // row 6
-        10'b1110011111,  // row 7
-        10'b1000011111,  // row 8
-        10'b1000011111,  // row 9
-        10'b1110011111,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 2
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F2 [IMAGE_HEIGHT] = '{
-        10'b0000000001,  // row 0
-        10'b0000000001,  // row 1
-        10'b0000111111,  // row 2
-        10'b0000001111,  // row 3
-        10'b1000001111,  // row 4
-        10'b1100000011,  // row 5
-        10'b1100000001,  // row 6
-        10'b1111100001,  // row 7
-        10'b0001110001,  // row 8
-        10'b0000000001,  // row 9
-        10'b1000000011,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 3
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F3 [IMAGE_HEIGHT] = '{
-        10'b1000000011,  // row 0
-        10'b1000000011,  // row 1
-        10'b0001110001,  // row 2
-        10'b0001110001,  // row 3
-        10'b1111110001,  // row 4
-        10'b1100000011,  // row 5
-        10'b1100000011,  // row 6
-        10'b1111001111,  // row 7
-        10'b1111100011,  // row 8
-        10'b1000000001,  // row 9
-        10'b1000000001,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 4
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F4 [IMAGE_HEIGHT] = '{
-        10'b1111100011,  // row 0
-        10'b1111100011,  // row 1
-        10'b1111100011,  // row 2
-        10'b0000000001,  // row 3
-        10'b0000000001,  // row 4
-        10'b0001100011,  // row 5
-        10'b0000100011,  // row 6
-        10'b1000100011,  // row 7
-        10'b1100000011,  // row 8
-        10'b1100000011,  // row 9
-        10'b1111000011,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 5
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F5 [IMAGE_HEIGHT] = '{
-        10'b1000000011,  // row 0
-        10'b1000000011,  // row 1
-        10'b0001110001,  // row 2
-        10'b0001110001,  // row 3
-        10'b1111110001,  // row 4
-        10'b1111110001,  // row 5
-        10'b0000000001,  // row 6
-        10'b0000000011,  // row 7
-        10'b0001111111,  // row 8
-        10'b0000000011,  // row 9
-        10'b0000000011,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 6
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F6 [IMAGE_HEIGHT] = '{
-        10'b1000000011,  // row 0
-        10'b1000000011,  // row 1
-        10'b0001110001,  // row 2
-        10'b0001110001,  // row 3
-        10'b0001110001,  // row 4
-        10'b0000000011,  // row 5
-        10'b0000000011,  // row 6
-        10'b0001111111,  // row 7
-        10'b1000111111,  // row 8
-        10'b1000000011,  // row 9
-        10'b1100000011,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 7
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F7 [IMAGE_HEIGHT] = '{
-        10'b1100011111,  // row 0
-        10'b1100011111,  // row 1
-        10'b1100011111,  // row 2
-        10'b1100011111,  // row 3
-        10'b1100011111,  // row 4
-        10'b1111001111,  // row 5
-        10'b1111000011,  // row 6
-        10'b1111100011,  // row 7
-        10'b0001110001,  // row 8
-        10'b0000000001,  // row 9
-        10'b0000000001,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 8
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F8 [IMAGE_HEIGHT] = '{
-        10'b1000000011,  // row 0
-        10'b1000000011,  // row 1
-        10'b0111110001,  // row 2
-        10'b0111000001,  // row 3
-        10'b0111000001,  // row 4
-        10'b1000001111,  // row 5
-        10'b0000000011,  // row 6
-        10'b0000110011,  // row 7
-        10'b0001110011,  // row 8
-        10'b0000000011,  // row 9
-        10'b1000001111,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 9
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F9 [IMAGE_HEIGHT] = '{
-        10'b1000001111,  // row 0
-        10'b1000001111,  // row 1
-        10'b1111100011,  // row 2
-        10'b1111100001,  // row 3
-        10'b1111110001,  // row 4
-        10'b1000000001,  // row 5
-        10'b0000000001,  // row 6
-        10'b0001110001,  // row 7
-        10'b0001110001,  // row 8
-        10'b0000000001,  // row 9
-        10'b1000000011,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 10
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F10 [IMAGE_HEIGHT] = '{
-        10'b0001110001,  // row 0
-        10'b0001110001,  // row 1
-        10'b0001110001,  // row 2
-        10'b0001110001,  // row 3
-        10'b0001110001,  // row 4
-        10'b0000000001,  // row 5
-        10'b0000000001,  // row 6
-        10'b0001110001,  // row 7
-        10'b0001110001,  // row 8
-        10'b0001110001,  // row 9
-        10'b0001110001,  // row 10
-        10'b1111111111   // row 11
-    };
-
-    // frame 11
-    localparam logic [IMAGE_WIDTH-1:0] TRNSP_LUT_F11 [IMAGE_HEIGHT] = '{
-        10'b0000000011,  // row 0
-        10'b0000000011,  // row 1
-        10'b1110011111,  // row 2
-        10'b1110011111,  // row 3
-        10'b1110011111,  // row 4
-        10'b1110011111,  // row 5
-        10'b1110011111,  // row 6
-        10'b1110011111,  // row 7
-        10'b1110011111,  // row 8
-        10'b0000000011,  // row 9
-        10'b0000000011,  // row 10
-        10'b1111111111   // row 11
-    };
-
+    logic [UY_W-1:0]        uy;          // row asked by the controller (combinational)
+    logic [IMAGE_WIDTH-1:0] rom_q;       // the row, one clock later
     logic [IMAGE_WIDTH-1:0] hline_trnsp;
-    logic [UY_W-1:0]        uy;
 
-    always_comb begin
-        hline_trnsp = '1;  // past the last frame: blank
-        case (i_frame)
-            4'd0: hline_trnsp = TRNSP_LUT_F0[uy];
-            4'd1: hline_trnsp = TRNSP_LUT_F1[uy];
-            4'd2: hline_trnsp = TRNSP_LUT_F2[uy];
-            4'd3: hline_trnsp = TRNSP_LUT_F3[uy];
-            4'd4: hline_trnsp = TRNSP_LUT_F4[uy];
-            4'd5: hline_trnsp = TRNSP_LUT_F5[uy];
-            4'd6: hline_trnsp = TRNSP_LUT_F6[uy];
-            4'd7: hline_trnsp = TRNSP_LUT_F7[uy];
-            4'd8: hline_trnsp = TRNSP_LUT_F8[uy];
-            4'd9: hline_trnsp = TRNSP_LUT_F9[uy];
-            4'd10: hline_trnsp = TRNSP_LUT_F10[uy];
-            4'd11: hline_trnsp = TRNSP_LUT_F11[uy];
-            default: ;
-        endcase
+    logic                    frame_ok, frame_ok_q;
+    logic [FRAME_W+UY_W-1:0] rom_addr;
+
+    assign frame_ok = (i_frame < NFRAMES);
+    assign rom_addr = frame_ok ? {i_frame, uy} : '0;
+
+    always_ff @(posedge i_clk) begin
+        frame_ok_q <= frame_ok;
     end
+
+    // Synchronous read: the row asked now is back next clock, together with the controller's
+    // second stage. `i_frame` has to come with `i_px` / `i_tx`.
+    always_ff @(posedge i_clk) begin
+        rom_q <= rom[rom_addr];
+    end
+
+    assign hline_trnsp = frame_ok_q ? rom_q : '1;   // past the last frame: blank
 
     texture_controller #(
         .IMAGE_WIDTH  (IMAGE_WIDTH),

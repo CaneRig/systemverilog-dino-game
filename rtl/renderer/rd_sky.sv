@@ -21,7 +21,7 @@ import animaiton_keys::*;
 // =============================================================================
 
 module rd_sky #(
-    // Phase lengths, in i_tick pulses (the day/night lengths must fit TIMER_W)
+    // Phase lengths, in i_tick pulses (the day/night lengths must fit TIMER_WIDTH)
     parameter int DAY_TICKS      = 1800,
     parameter int NIGHT_TICKS    = 1200,
     // Ticks per night-level step: a full fade takes 255 * STEP_TICKS ticks
@@ -65,7 +65,7 @@ module rd_sky #(
     localparam T_SKY_ELEM_MAX_Y = T_SKY_ELEM_MIN_Y + 128;
     localparam T_STAR_MAX_Y     = T_SKY_ELEM_MIN_Y + 128;
 
-    localparam int TIMER_W      = 16;
+    localparam int TIMER_WIDTH  = 16;
     localparam int LEVEL_MAX    = (1 << NIGHT_LEVEL_WIDTH) - 1;
 
     localparam int MOON_X       = 400;
@@ -93,12 +93,12 @@ module rd_sky #(
     localparam logic [COORD_WIDTH-1: 0] BORDER_FX = NO_RENDER_X_BORDERS_COORD;
 
     initial begin
-        assert (DAY_TICKS >= 1 && DAY_TICKS < (1 << TIMER_W))
-            else $error("DAY_TICKS (%0d) must be in [1, %0d)", DAY_TICKS, 1 << TIMER_W);
-        assert (NIGHT_TICKS >= 1 && NIGHT_TICKS < (1 << TIMER_W))
-            else $error("NIGHT_TICKS (%0d) must be in [1, %0d)", NIGHT_TICKS, 1 << TIMER_W);
-        assert (STEP_TICKS >= 1 && STEP_TICKS < (1 << TIMER_W))
-            else $error("STEP_TICKS (%0d) must be in [1, %0d)", STEP_TICKS, 1 << TIMER_W);
+        assert (DAY_TICKS >= 1 && DAY_TICKS < (1 << TIMER_WIDTH))
+            else $error("DAY_TICKS (%0d) must be in [1, %0d)", DAY_TICKS, 1 << TIMER_WIDTH);
+        assert (NIGHT_TICKS >= 1 && NIGHT_TICKS < (1 << TIMER_WIDTH))
+            else $error("NIGHT_TICKS (%0d) must be in [1, %0d)", NIGHT_TICKS, 1 << TIMER_WIDTH);
+        assert (STEP_TICKS >= 1 && STEP_TICKS < (1 << TIMER_WIDTH))
+            else $error("STEP_TICKS (%0d) must be in [1, %0d)", STEP_TICKS, 1 << TIMER_WIDTH);
         assert (SHOW_LEVEL <= LEVEL_MAX)
             else $error("SHOW_LEVEL (%0d) is above the max night level (%0d)", SHOW_LEVEL, LEVEL_MAX);
         assert (T_SKY_ELEM_MAX_Y > T_SKY_ELEM_MIN_Y && T_STAR_MAX_Y > T_SKY_ELEM_MIN_Y)
@@ -115,7 +115,7 @@ module rd_sky #(
     typedef enum logic[1: 0] { PH_DAY, PH_DUSK, PH_NIGHT, PH_DAWN } phase_t;
 
     phase_t                          phase;
-    logic [TIMER_W-1: 0]             timer;
+    logic [TIMER_WIDTH-1: 0]         timer;
     logic [NIGHT_LEVEL_WIDTH-1: 0]   level;
     logic [2: 0]                     moon_phase;
 
@@ -133,7 +133,7 @@ module rd_sky #(
                         timer      <= '0;
                         moon_phase <= moon_phase + 3'd1; // a new moon for each night
                     end else begin
-                        timer <= timer + TIMER_W'(1);
+                        timer <= timer + TIMER_WIDTH'(1);
                     end
                 end
 
@@ -143,7 +143,7 @@ module rd_sky #(
                         level <= level + NIGHT_LEVEL_WIDTH'(1);
                         if (int'(level) == LEVEL_MAX - 1) phase <= PH_NIGHT;
                     end else begin
-                        timer <= timer + TIMER_W'(1);
+                        timer <= timer + TIMER_WIDTH'(1);
                     end
                 end
 
@@ -152,7 +152,7 @@ module rd_sky #(
                         phase <= PH_DAWN;
                         timer <= '0;
                     end else begin
-                        timer <= timer + TIMER_W'(1);
+                        timer <= timer + TIMER_WIDTH'(1);
                     end
                 end
 
@@ -162,7 +162,7 @@ module rd_sky #(
                         level <= level - NIGHT_LEVEL_WIDTH'(1);
                         if (int'(level) == 1) phase <= PH_DAY;
                     end else begin
-                        timer <= timer + TIMER_W'(1);
+                        timer <= timer + TIMER_WIDTH'(1);
                     end
                 end
             endcase
@@ -238,15 +238,15 @@ module rd_sky #(
     );
 
     // the clouds / stars go through the multiplexer first (1 clock): the moon waits for them
-    logic moon_trnsp_d, moon_valid_d;
+    logic moon_trnsp_delayed, moon_valid_delayed;
 
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
-            moon_trnsp_d <= 1'b1;
-            moon_valid_d <= 1'b0;
+            moon_trnsp_delayed <= 1'b1;
+            moon_valid_delayed <= 1'b0;
         end else begin
-            moon_trnsp_d <= moon_trnsp;
-            moon_valid_d <= moon_valid;
+            moon_trnsp_delayed <= moon_trnsp;
+            moon_valid_delayed <= moon_valid;
         end
     end
 
@@ -353,19 +353,19 @@ module rd_sky #(
     );
 
     // "a cloud is under this pixel" travels next to the texture and masks its output
-    logic [TEX_LATENCY-1: 0] cloud_hit_d;
+    logic [TEX_LATENCY-1: 0] cloud_hit_delayed;
 
     always_ff @(posedge i_clk) begin
-        if (i_rst) cloud_hit_d <= '0;
-        else       cloud_hit_d <= {cloud_hit_d, cloud_sel_valid};
+        if (i_rst) cloud_hit_delayed <= '0;
+        else       cloud_hit_delayed <= {cloud_hit_delayed, cloud_sel_valid};
     end
 
     // ----------------------------------------------------------------- //
     // Stars drift and render
     // ----------------------------------------------------------------- //
-    logic [COORD_WIDTH-1: 0] star_x [STAR_COUNT];
-    logic [COORD_WIDTH-1: 0] star_y [STAR_COUNT];
-    logic [COORD_WIDTH-1: 0] star_dx;
+    logic [COORD_WIDTH-1: 0]      star_x [STAR_COUNT];
+    logic [COORD_WIDTH-1: 0]      star_y [STAR_COUNT];
+    logic [COORD_WIDTH-1: 0]      star_dx;
     logic [STAR_TWINKLE_BIT+1: 0] star_anim;
 
     assign star_dx = COORD_WIDTH'(i_speed >> STAR_SPEED_SHIFT);
@@ -439,15 +439,6 @@ module rd_sky #(
         .o_valid  (star_sel_valid)
     );
 
-    // tex_* picks the LUT with `i_frame` in its second stage (next to the registered row address `uy`), so the frame
-    // has to arrive one clock after the pixel / origin
-    logic [1: 0] star_frame_d;
-
-    always_ff @(posedge i_clk) begin
-        if (i_rst) star_frame_d <= '0;
-        else       star_frame_d <= star_sel_frame;
-    end
-
     logic        star_valid;
     screen_color star_color;
     logic        star_trnsp;
@@ -466,18 +457,18 @@ module rd_sky #(
         .i_tx(star_sel_tx),
         .i_ty(star_sel_ty),
 
-        .i_frame(star_frame_d),
+        .i_frame(star_sel_frame),
 
         .o_valid(star_valid),
         .o_color(star_color),
         .o_trnsp(star_trnsp)
     );
 
-    logic [TEX_LATENCY-1: 0] star_hit_d;
+    logic [TEX_LATENCY-1: 0] star_hit_delayed;
 
     always_ff @(posedge i_clk) begin
-        if (i_rst) star_hit_d <= '0;
-        else       star_hit_d <= {star_hit_d, star_sel_valid};
+        if (i_rst) star_hit_delayed <= '0;
+        else       star_hit_delayed <= {star_hit_delayed, star_sel_valid};
     end
 
     // ----------------------------------------------------------------- //
@@ -489,21 +480,21 @@ module rd_sky #(
         o_color = SCREEN_COLOR_NONE;
         o_trnsp = 1'b1;
 
-        if (show_night && star_hit_d[TEX_LATENCY-1] && !star_trnsp) begin
+        if (show_night && star_hit_delayed[TEX_LATENCY-1] && !star_trnsp) begin
             o_color = STAR_COLOR;
             o_trnsp = 1'b0;
         end
 
-        if (cloud_hit_d[TEX_LATENCY-1] && !cloud_trnsp) begin
+        if (cloud_hit_delayed[TEX_LATENCY-1] && !cloud_trnsp) begin
             o_color = CLOUD_COLOR;
             o_trnsp = 1'b0;
         end
 
-        if (show_night && !moon_trnsp_d) begin
+        if (show_night && !moon_trnsp_delayed) begin
             o_color = MOON_COLOR;
             o_trnsp = 1'b0;
         end
     end
 
-    assign o_valid = moon_valid_d & cloud_valid & star_valid;
+    assign o_valid = moon_valid_delayed & cloud_valid & star_valid;
 endmodule

@@ -107,6 +107,10 @@ async def setup(dut):
     await ClockCycles(dut.clk, 2)
 
 
+# clocks from the inputs to the registered result: texture_controller has two stages
+PIPE_LATENCY = 2
+
+
 async def sample(dut, sel: int, frame: int, u: int, v: int) -> tuple[int, int, int]:
     """Sample texel (u, v), relative to the sprite's origin. Returns
     (valid, color, trnsp)."""
@@ -116,7 +120,8 @@ async def sample(dut, sel: int, frame: int, u: int, v: int) -> tuple[int, int, i
     dut.i_valid.value = 1
     dut.i_px.value = BASE + u
     dut.i_py.value = BASE + v
-    await RisingEdge(dut.clk)
+    for _ in range(PIPE_LATENCY):
+        await RisingEdge(dut.clk)
     await FallingEdge(dut.clk)
     return (val(dut.o_valid, "o_valid"), val(dut.o_color, "o_color"),
             val(dut.o_trnsp, "o_trnsp"))

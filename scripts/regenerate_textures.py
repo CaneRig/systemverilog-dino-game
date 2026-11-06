@@ -23,6 +23,8 @@ class Entry:
     dst: Path
     module: str
     sources: list[str]
+    # Quartus `romstyle` of the texture ROM; empty = let the tool choose
+    romstyle: str = ''
 
     def get_src_path(self) -> Path:
         return SPRITE_SRC_PTH / self.src 
@@ -78,15 +80,15 @@ entries = [
         ]
     ),
     Entry(
-        '', '', 'game_over',
+        'overlay/characters', '', 'character',
         [
-            'game_over.png'
+            'A.png', 'D.png', 'E.png', 'G.png', 'M.png', 'O.png', 'P.png', 'R.png', 'S.png', 'U.png', 'V.png'
         ]
     ),
     Entry(
-        '', '', 'paused',
+        'overlay/icons', '', 'overlay_icon',
         [
-            'paused.png'
+            'loop.png', 'pause.png'
         ]
     ),
     Entry(
@@ -99,16 +101,18 @@ entries = [
         '', '', 'ground',
         [
             'ground.png'
-        ]
+        ],
+        # 1024 bits wide, 5 rows deep: block RAM would burn ~29 M9K for 5 words
+        romstyle='logic'
     )
 ]
 
 
 def generate_enum(entry: Entry) -> str:
-    width = int(math.ceil(math.log2(len(entry.sources))))
-
-    if width == 1:
+    if len(entry.sources) == 1:
         return '' # signle image, skip
+
+    width = int(math.ceil(math.log2(len(entry.sources))))
     
     type = 'logic'
     name = f'TEX_ANIM_{entry.module.upper()}'
@@ -230,6 +234,8 @@ def main():
         ]
         if not flip_disabled:
             args.append('--flip-y')
+        if e.romstyle:
+            args += ['--romstyle', e.romstyle]
 
         print('Executing: ', *args)
         subprocess.run(args, check=True)

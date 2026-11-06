@@ -43,9 +43,9 @@ module texture_band_multiplexer #(
     output logic                           o_valid
 );
     // Signed work width, same as in texture_controller: a negative origin must not wrap
-    localparam int TX_INT_W = COORD_WIDTH - FRACTIONAL_PART_WIDTH;
-    localparam int DW       = ((SCREEN_COORD_WIDTH > TX_INT_W) ? SCREEN_COORD_WIDTH
-                                                               : TX_INT_W) + 2;
+    localparam int TX_INT_WIDTH = COORD_WIDTH - FRACTIONAL_PART_WIDTH;
+    localparam int DELTA_WIDHT  = ((SCREEN_COORD_WIDTH > TX_INT_WIDTH) ? SCREEN_COORD_WIDTH
+                                                               : TX_INT_WIDTH) + 2;
 
     // ----------------------------------------------------------------- //
     // Round 1: the band of the pixel (constant comparisons only)
@@ -79,13 +79,13 @@ module texture_band_multiplexer #(
         end
     end
 
-    logic signed [DW-1: 0] dx;
-    logic                  hit;
+    logic signed [DELTA_WIDHT-1: 0] dx;
+    logic                           hit;
 
     always_comb begin
         // pixel position inside of the rect (pixel - origin)
-        dx  = DW'(signed'({1'b0, i_px})) - DW'($signed(sel_tx) >>> FRACTIONAL_PART_WIDTH);
-        hit = (|in_band) && (dx >= 0) && (dx < DW'(TEX_WIDTH));
+        dx  = DELTA_WIDHT'(signed'({1'b0, i_px})) - DELTA_WIDHT'($signed(sel_tx) >>> FRACTIONAL_PART_WIDTH);
+        hit = (|in_band) && (dx >= 0) && (dx < DELTA_WIDHT'(TEX_WIDTH));
     end
 
     always_ff @(posedge i_clk) begin

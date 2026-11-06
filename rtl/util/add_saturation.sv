@@ -32,8 +32,8 @@ module add_saturation #(
     localparam int unsigned EFF_MIN = (MIN_VALUE > REPRESENTABLE)
                                     ? REPRESENTABLE : MIN_VALUE;
 
-    localparam logic [WIDTH:0] MAX_W = (WIDTH+1)'(EFF_MAX);
-    localparam logic [WIDTH:0] MIN_W = (WIDTH+1)'(EFF_MIN);
+    localparam logic [WIDTH:0] MAX_WIDTH = (WIDTH+1)'(EFF_MAX);
+    localparam logic [WIDTH:0] MIN_WIDTH = (WIDTH+1)'(EFF_MIN);
 
     initial begin
         if (WIDTH < 1)
@@ -60,10 +60,10 @@ module add_saturation #(
 
     // Clamp logic
     always_comb begin
-        if (full_sum < MIN_W)
-            o_sum = MIN_W[WIDTH-1:0];
-        else if (full_sum > MAX_W)
-            o_sum = MAX_W[WIDTH-1:0];
+        if (full_sum < MIN_WIDTH)
+            o_sum = MIN_WIDTH[WIDTH-1:0];
+        else if (full_sum > MAX_WIDTH)
+            o_sum = MAX_WIDTH[WIDTH-1:0];
         else
             o_sum = full_sum[WIDTH-1:0];
     end

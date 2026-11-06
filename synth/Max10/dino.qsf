@@ -177,8 +177,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_h
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ptero.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_star.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cloud.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_game_over.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_paused.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_character.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_overlay_icon.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_cacti.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/textures/tex_ground.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/renderer/texture_controller.sv

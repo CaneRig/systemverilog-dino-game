@@ -1,10 +1,15 @@
-"""Tests for texture_multiplexer: the three hit tests (full AABB, vertical only,
-horizontal only), signed and fractional origins, lowest-index priority,
-per-object routing, one-clock registered outputs, reset, and a randomised
-comparison against a Python model.
+"""Tests for texture_multiplexer and texture_band_multiplexer.
 
-The wrapper instantiates all three INTERSECT_MODE variants on the same inputs;
-every output is the three results concatenated (mode 0 in the low slice)."""
+texture_multiplexer: the three hit tests (full AABB, vertical only, horizontal only), signed and
+fractional origins, lowest-index priority, per-object routing, one-clock registered outputs, reset,
+and a randomised comparison against a Python model.
+
+texture_band_multiplexer (tests named test_band_*): the object is chosen by the row band of the
+pixel, only that object is tested (horizontally), the same origin / output / reset checks.
+
+The wrapper instantiates all three INTERSECT_MODE variants and the band multiplexer on the same
+inputs; the outputs of the modes are concatenated (mode 0 in the low slice), the band multiplexer
+has its own. step() returns {mode: Out} for the three modes plus {BAND: Out}."""
 
 import os
 import random
@@ -19,7 +24,8 @@ SEED = int(os.environ.get("SEED", 0))
 
 AABB, VERTICAL, HORIZONTAL = 0, 1, 2
 MODES = (AABB, VERTICAL, HORIZONTAL)
-MODE_NAMES = {AABB: "AABB", VERTICAL: "VERTICAL", HORIZONTAL: "HORIZONTAL"}
+BAND = "band"                      # key of the band multiplexer in the results
+MODE_NAMES = {AABB: "AABB", VERTICAL: "VERTICAL", HORIZONTAL: "HORIZONTAL", BAND: "BAND"}
 
 # Defaults only: configure() replaces them with what the wrapper reports.
 COORD_WIDTH = 16
@@ -29,6 +35,8 @@ OBJECT_COUNT = 4
 FRAME_WIDTH = 3
 TEX_W = 20
 TEX_H = 12
+BAND_LO = 40
+BAND_H = 20
 
 # Origin placed here misses every pixel the directed tests use, in every mode.
 FAR_X, FAR_Y = 400, 200
@@ -60,7 +68,7 @@ def check(name: str, got, exp, ctx: str = ""):
 
 
 def configure(dut):
-    global COORD_WIDTH, SCREEN_COORD_WIDTH, FRAC, OBJECT_COUNT, FRAME_WIDTH, TEX_W, TEX_H
+    global COORD_WIDTH, SCREEN_COORD_WIDTH, FRAC, OBJECT_COUNT, FRAME_WIDTH, TEX_W, TEX_H, BAND_LO, BAND_H
     COORD_WIDTH = getint(dut.dbg_coord_width, "dbg_coord_width")
     SCREEN_COORD_WIDTH = getint(dut.dbg_screen_coord_width, "dbg_screen_coord_width")
     FRAC = getint(dut.dbg_frac_width, "dbg_frac_width")
@@ -68,6 +76,8 @@ def configure(dut):
     FRAME_WIDTH = getint(dut.dbg_frame_width, "dbg_frame_width")
     TEX_W = getint(dut.dbg_tex_width, "dbg_tex_width")
     TEX_H = getint(dut.dbg_tex_height, "dbg_tex_height")
+    BAND_LO = getint(dut.dbg_band_lo, "dbg_band_lo")
+    BAND_H = getint(dut.dbg_band_h, "dbg_band_h")
 
 
 def enc(whole: int, frac: int = 0) -> int:
@@ -121,13 +131,17 @@ async def drive(dut, px, py, txs, tys, frames, rst: int = 0):
     dut.frames.value = pack(frames, FRAME_WIDTH)
 
 
-def sample(dut) -> dict[int, Out]:
+def sample(dut) -> dict:
     o_px, o_py = getint(dut.o_px, "o_px"), getint(dut.o_py, "o_py")
     o_tx, o_ty = getint(dut.o_tx, "o_tx"), getint(dut.o_ty, "o_ty")
     o_fr, o_v = getint(dut.o_frame, "o_frame"), getint(dut.o_valid, "o_valid")
-    return {m: Out(field(o_px, m, SCREEN_COORD_WIDTH), field(o_py, m, SCREEN_COORD_WIDTH),
-                   field(o_tx, m, COORD_WIDTH), field(o_ty, m, COORD_WIDTH),
-                   field(o_fr, m, FRAME_WIDTH), (o_v >> m) & 1) for m in MODES}
+    res = {m: Out(field(o_px, m, SCREEN_COORD_WIDTH), field(o_py, m, SCREEN_COORD_WIDTH),
+                  field(o_tx, m, COORD_WIDTH), field(o_ty, m, COORD_WIDTH),
+                  field(o_fr, m, FRAME_WIDTH), (o_v >> m) & 1) for m in MODES}
+    res[BAND] = Out(getint(dut.b_o_px, "b_o_px"), getint(dut.b_o_py, "b_o_py"),
+                    getint(dut.b_o_tx, "b_o_tx"), getint(dut.b_o_ty, "b_o_ty"),
+                    getint(dut.b_o_frame, "b_o_frame"), getint(dut.b_o_valid, "b_o_valid"))
+    return res
 
 
 async def step(dut, px, py, txs, tys, frames, rst: int = 0) -> dict[int, Out]:
@@ -397,3 +411,162 @@ async def test_random_vs_model(dut):
 
     for m in MODES:      # the stimulus must exercise both outcomes
         assert 200 < hits[m] < 3800, f"{MODE_NAMES[m]}: {hits[m]} hits of 4000, stimulus is skewed"
+
+
+# =========================================================================== #
+# texture_band_multiplexer
+#
+# Object i owns the rows [BAND_LO + i*BAND_H, BAND_LO + (i+1)*BAND_H) and its sprite stays in them.
+# The band of the pixel is found first, then only that object is tested, horizontally. Its valid flag
+# means "in the band and in the horizontal range": the texture bounds the vertical range itself.
+# =========================================================================== #
+
+def band_of(py: int):
+    for i in range(OBJECT_COUNT):
+        if BAND_LO + i * BAND_H <= py < BAND_LO + (i + 1) * BAND_H:
+            return i
+    return None
+
+
+def band_model(px, py, txs, tys, frames) -> Out:
+    b = band_of(py)
+    if b is None:
+        return Out(px, py, 0, 0, 0, 0)
+    dx = px - whole_of(txs[b])
+    # the selected object is output whether or not x hits
+    return Out(px, py, txs[b], tys[b], frames[b], int(0 <= dx < TEX_W))
+
+
+def band_objects() -> tuple[list[int], list[int], list[int]]:
+    """Distinct origins, one per band, sprites inside their bands."""
+    txs = [enc(100 + 50 * i, i) for i in range(OBJECT_COUNT)]
+    tys = [enc(BAND_LO + i * BAND_H + 2, 5) for i in range(OBJECT_COUNT)]
+    frames = [(i + 1) % (1 << FRAME_WIDTH) for i in range(OBJECT_COUNT)]
+    return txs, tys, frames
+
+
+@cocotb.test()
+async def test_band_pixel_passthrough(dut):
+    """o_px / o_py are the registered inputs -- also outside of all bands, where the rest is zero."""
+    await setup(dut)
+    txs, tys, frames = band_objects()
+    for px, py in [(7, 3), (3, 7), (500, BAND_LO - 1), (501, 250)]:
+        res = (await step(dut, px, py, txs, tys, frames))[BAND]
+        check(f"px={px} py={py}", res, Out(px, py, 0, 0, 0, 0))
+
+
+@cocotb.test()
+async def test_band_selects_object(dut):
+    """A pixel in band i is tested against object i only: x inside object i hits, x inside
+    another object's range does not."""
+    await setup(dut)
+    txs, tys, frames = band_objects()
+    for b in range(OBJECT_COUNT):
+        py = BAND_LO + b * BAND_H + 5
+        for o in range(OBJECT_COUNT):
+            px = 100 + 50 * o + 3                # inside object o's x range
+            res = (await step(dut, px, py, txs, tys, frames))[BAND]
+            check(f"band {b}, x of object {o}", res, Out(px, py, txs[b], tys[b], frames[b], int(o == b)))
+
+
+@cocotb.test()
+async def test_band_edges(dut):
+    """First / last row of every band and the rows just outside of it: the owner of the row is tested."""
+    await setup(dut)
+    txs, tys, frames = band_objects()
+    for b in range(OBJECT_COUNT):
+        px = 100 + 50 * b + 1                    # inside object b's x range
+        for py in (BAND_LO + b * BAND_H - 1, BAND_LO + b * BAND_H,
+                   BAND_LO + (b + 1) * BAND_H - 1, BAND_LO + (b + 1) * BAND_H):
+            res = (await step(dut, px, py, txs, tys, frames))[BAND]
+            owner = band_of(py)
+            exp = (Out(px, py, 0, 0, 0, 0) if owner is None
+                   else Out(px, py, txs[owner], tys[owner], frames[owner], int(owner == b)))
+            check(f"band {b} py={py} (owner {owner})", res, exp)
+
+
+@cocotb.test()
+async def test_band_outside_all_bands(dut):
+    await setup(dut)
+    txs, tys, frames = band_objects()
+    top = BAND_LO + OBJECT_COUNT * BAND_H
+    for py in (0, 1, BAND_LO - 1, top, top + 1, 250):
+        res = (await step(dut, 105, py, txs, tys, frames))[BAND]
+        check(f"py={py}", res, Out(105, py, 0, 0, 0, 0))
+
+
+@cocotb.test()
+async def test_band_x_edges_and_fraction(dut):
+    """One pixel left / on / on / right of the sprite; the fraction is floored."""
+    await setup(dut)
+    for frac in (0, (1 << FRAC) - 1):
+        txs, tys, frames = band_objects()
+        txs[1] = enc(200, frac)
+        py = BAND_LO + BAND_H + 5
+        for px, hit in [(199, 0), (200, 1), (200 + TEX_W - 1, 1), (200 + TEX_W, 0)]:
+            res = (await step(dut, px, py, txs, tys, frames))[BAND]
+            check(f"frac {frac} px={px}", res, Out(px, py, txs[1], tys[1], frames[1], hit))
+
+
+@cocotb.test()
+async def test_band_negative_origin(dut):
+    """An origin left of the screen must not wrap around."""
+    await setup(dut)
+    py = BAND_LO + 5
+    for whole in (-5, -(TEX_W - 1), -TEX_W, -300):
+        txs, tys, frames = band_objects()
+        txs[0] = enc(whole)
+        for px in (0, 1, TEX_W + whole - 1, TEX_W + whole):
+            if px < 0:
+                continue
+            res = (await step(dut, px, py, txs, tys, frames))[BAND]
+            check(f"origin {whole} px={px}", res.valid, int(0 <= px - whole < TEX_W))
+
+
+@cocotb.test()
+async def test_band_one_clock_latency(dut):
+    await setup(dut)
+    txs, tys, frames = band_objects()
+    first = (await step(dut, 103, BAND_LO + 5, txs, tys, frames))[BAND]
+    check("hit", first.valid, 1)
+    await FallingEdge(dut.clk)
+    await drive(dut, 500, BAND_LO + 5, txs, tys, frames)
+    await Timer(2, "ns")
+    check("held before the edge", sample(dut)[BAND], first)
+    await RisingEdge(dut.clk)
+    await Timer(1, "ns")
+    check("valid after the edge", sample(dut)[BAND].valid, 0)
+
+
+@cocotb.test()
+async def test_band_reset_clears_outputs(dut):
+    await setup(dut)
+    txs, tys, frames = band_objects()
+    res = (await step(dut, 103, BAND_LO + 5, txs, tys, frames))[BAND]
+    check("hit before reset", res.valid, 1)
+    res = (await step(dut, 103, BAND_LO + 5, txs, tys, frames, rst=1))[BAND]
+    check("during reset", res, Out(0, 0, 0, 0, 0, 0))
+
+
+@cocotb.test()
+async def test_band_random_vs_model(dut):
+    await setup(dut)
+    rnd = random.Random(SEED)
+    hits = 0
+    top = BAND_LO + OBJECT_COUNT * BAND_H
+    for it in range(3000):
+        py = rnd.randint(BAND_LO - 5, top + 5) if rnd.random() < 0.8 else rnd.randint(0, (1 << SCREEN_COORD_WIDTH) - 1)
+        px = rnd.randint(0, 600)
+        txs, tys, frames = [], [], []
+        for _ in range(OBJECT_COUNT):
+            if rnd.random() < 0.6:
+                txs.append(enc(max(-512, min(511, px - rnd.randint(-3, TEX_W + 2))), rnd.randrange(1 << FRAC)))
+            else:
+                txs.append(rnd.getrandbits(COORD_WIDTH))
+            tys.append(rnd.getrandbits(COORD_WIDTH))
+            frames.append(rnd.getrandbits(FRAME_WIDTH))
+        res = (await step(dut, px, py, txs, tys, frames))[BAND]
+        exp = band_model(px, py, txs, tys, frames)
+        hits += exp.valid
+        check(f"iteration {it}", res, exp, f"px={px} py={py} txs={txs} tys={tys} frames={frames}")
+    assert 300 < hits < 2700, f"{hits} hits of 3000, stimulus is skewed"

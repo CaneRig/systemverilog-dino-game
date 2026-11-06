@@ -33,8 +33,8 @@ module rd_obstacles (
     // ----------------------------------------------------------------- //
     // Parameters
     // ----------------------------------------------------------------- //
-    localparam TIMER_TICK_W = 10;
-    localparam WING_TICK_BIT = 4; // pterodactyl flaps every 2**WING_TICK_BIT ticks
+    localparam TIMER_TICK_WIDTH = 10;
+    localparam WING_TICK_BIT    = 4; // pterodactyl flaps every 2**WING_TICK_BIT ticks
 
     // Horizontal hit window = the widest sprite (tex_cacti 50 px, tex_ptero 42 px); the textures bound the rest themselves.
     localparam int OBSTACLE_PIXEL_WIDTH  = 50;
@@ -49,14 +49,14 @@ module rd_obstacles (
     // ----------------------------------------------------------------- //
     // Ptero wing flap
     // ----------------------------------------------------------------- //
-    logic[TIMER_TICK_W-1: 0] ttick_count;
+    logic[TIMER_TICK_WIDTH-1: 0] ttick_count;
     wire wing_tick;
 
     always_ff @(posedge i_clk) begin
         if(i_rst) begin
             ttick_count <= '0;
         end else if(i_tick) begin
-            ttick_count <= ttick_count + TIMER_TICK_W'(1);
+            ttick_count <= ttick_count + TIMER_TICK_WIDTH'(1);
         end
     end
 
@@ -153,21 +153,6 @@ module rd_obstacles (
     screen_color c_color, p_color;
     logic        c_trnsp, p_trnsp;
 
-    // tex_* picks the LUT with `i_frame` in its second stage (next to the registered row address `uy`), so the variant
-    // has to arrive one clock after the pixel / origin
-    logic [FRAME_WIDTH-2: 0] cacti_frame_d;
-    logic                    wing_tick_d;
-
-    always_ff @(posedge i_clk) begin
-        if (i_rst) begin
-            cacti_frame_d <= '0;
-            wing_tick_d   <= 1'b0;
-        end else begin
-            cacti_frame_d <= sel_frame[FRAME_WIDTH-2: 0];
-            wing_tick_d   <= wing_tick;
-        end
-    end
-
     tex_cacti #(
         .TARGET_COLOR(SCREEN_COLOR_FG)
     ) u_cacti (
@@ -182,7 +167,7 @@ module rd_obstacles (
         .i_tx(sel_tx),
         .i_ty(sel_ty),
 
-        .i_frame(cacti_frame_d),
+        .i_frame(sel_frame[FRAME_WIDTH-2: 0]),
 
         .o_valid(c_valid),
         .o_color(c_color),
@@ -203,7 +188,7 @@ module rd_obstacles (
         .i_tx(sel_tx),
         .i_ty(sel_ty),
 
-        .i_frame(wing_tick_d),
+        .i_frame(wing_tick),
 
         .o_valid(p_valid),
         .o_color(p_color),
@@ -211,16 +196,16 @@ module rd_obstacles (
     );
 
     // "slot under this pixel" and "it is a pterodactyl" travel next to the textures and select / mask their outputs
-    logic [TEX_LATENCY-1: 0] sel_valid_d;
-    logic [TEX_LATENCY-1: 0] is_ptero_d;
+    logic [TEX_LATENCY-1: 0] sel_valid_delayed;
+    logic [TEX_LATENCY-1: 0] is_ptero_delayed;
 
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
-            sel_valid_d <= '0;
-            is_ptero_d  <= '0;
+            sel_valid_delayed <= '0;
+            is_ptero_delayed  <= '0;
         end else begin
-            sel_valid_d <= {sel_valid_d, sel_valid};
-            is_ptero_d  <= {is_ptero_d,  is_ptero};
+            sel_valid_delayed <= {sel_valid_delayed, sel_valid};
+            is_ptero_delayed  <= {is_ptero_delayed,  is_ptero};
         end
     end
 
@@ -233,9 +218,9 @@ module rd_obstacles (
     always_comb begin
         res_trnsp = 1'b1;
         res_color = SCREEN_COLOR_NONE;
-        if (sel_valid_d[TEX_LATENCY-1]) begin
-            res_trnsp = is_ptero_d[TEX_LATENCY-1] ? p_trnsp : c_trnsp;
-            res_color = is_ptero_d[TEX_LATENCY-1] ? p_color : c_color;
+        if (sel_valid_delayed[TEX_LATENCY-1]) begin
+            res_trnsp = is_ptero_delayed[TEX_LATENCY-1] ? p_trnsp : c_trnsp;
+            res_color = is_ptero_delayed[TEX_LATENCY-1] ? p_color : c_color;
         end
 
         o_trnsp = res_trnsp;
