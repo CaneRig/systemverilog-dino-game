@@ -1,4 +1,4 @@
-module board_specific_top (
+module topmodule (
     input         MAX10_CLK1_50,
 
     input  [1 :0] i_KEY,
@@ -33,8 +33,7 @@ module board_specific_top (
         .inclk0 ( MAX10_CLK1_50 ),
         .areset ( 1'b0          ),
 
-        .c0     ( pll_clk       ),
-        .locked ( pll_locked    )
+        .c0     ( pll_clk       )
     );
 
     // ----------------------------------------------------------------- //

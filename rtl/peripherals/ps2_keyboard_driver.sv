@@ -21,10 +21,10 @@ import dino_pkg::*;
 // =============================================================================
     
 module ps2_keyboard_driver #(
-    parameter TRCN_ID_WIDTH = 2,
-    parameter CLOCK_FREQ    = CLOCK_HS,     // i_clk, Hz
-    parameter DEBOUNCE_US   = 2,
-    parameter TIMEOUT_US    = 200
+    parameter int TRCN_ID_WIDTH = 2,
+    parameter int CLOCK_FREQ    = CLOCK_HS,     // i_clk, Hz
+    parameter int DEBOUNCE_US   = 2,
+    parameter int TIMEOUT_US    = 200
 ) (
     input i_clk,
     input i_rst,
@@ -37,8 +37,8 @@ module ps2_keyboard_driver #(
     output logic[TRCN_ID_WIDTH-1: 0]    o_ps2_id,
     output logic[7              : 0]    o_ps2_data
 );
-    localparam TRANSACTION_W = 11;
-    localparam DATA_W        = 8;
+    localparam TRANSACTION_WIDTH = 11;
+    localparam DATA_WIDTH        = 8;
 
     // clocks of i_clk per microsecond, rounded up
     function automatic int us_to_ticks(input int us);
@@ -47,7 +47,7 @@ module ps2_keyboard_driver #(
 
     localparam DEBOUNCE_TICKS = us_to_ticks(DEBOUNCE_US);
     localparam TIMEOUT_TICKS  = us_to_ticks(TIMEOUT_US);
-    localparam TIMEOUT_W      = $clog2(TIMEOUT_TICKS + 1);
+    localparam TIMEOUT_WIDTH  = $clog2(TIMEOUT_TICKS + 1);
 
     initial begin
         // the fastest PS/2 clock is 16.7 kHz (60 us period): a clock of at least 1 MHz gives >= 60
@@ -106,10 +106,10 @@ module ps2_keyboard_driver #(
     // ----------------------------------------------------------------- //
     // Time since the last clock edge: a frame that stalls is dropped
     // ----------------------------------------------------------------- //
-    logic[TIMEOUT_W-1: 0] idle_cnt;
-    logic                 idle_timeout;
+    logic[TIMEOUT_WIDTH-1: 0] idle_cnt;
+    logic                     idle_timeout;
 
-    assign idle_timeout = idle_cnt == TIMEOUT_W'(TIMEOUT_TICKS);
+    assign idle_timeout = idle_cnt == TIMEOUT_WIDTH'(TIMEOUT_TICKS);
 
     always_ff @(posedge i_clk) begin
         if(i_rst | falling)
@@ -121,14 +121,14 @@ module ps2_keyboard_driver #(
     // ----------------------------------------------------------------- //
     // Shift register: the first bit received (start) travels to [0], the stop bit ends in [10]
     // ----------------------------------------------------------------- //
-    localparam int DATA_COUNTER_W = $clog2(TRANSACTION_W + 1);
+    localparam int DATA_COUNTER_WIDTH = $clog2(TRANSACTION_WIDTH + 1);
 
-    logic[TRANSACTION_W-1        :0] data_shift;
-    logic[DATA_COUNTER_W-1       :0] data_counter;
-    logic                            trcn_end;
+    logic[TRANSACTION_WIDTH -1: 0] data_shift;
+    logic[DATA_COUNTER_WIDTH-1: 0] data_counter;
+    logic                          trcn_end;
 
     // the frame is complete one clock after its 11th falling edge, for exactly one clock
-    assign trcn_end = data_counter == DATA_COUNTER_W'(TRANSACTION_W);
+    assign trcn_end = data_counter == DATA_COUNTER_WIDTH'(TRANSACTION_WIDTH);
 
     always_ff @(posedge i_clk) begin
         // idle_timeout is a level: it must not eat the falling edge that ends the idle time
@@ -141,18 +141,18 @@ module ps2_keyboard_driver #(
         if(i_rst) begin
             data_shift      <= '0;
         end else if(falling) begin
-            data_shift      <= {ps2_data_raw, data_shift[TRANSACTION_W-1: 1]};
+            data_shift      <= {ps2_data_raw, data_shift[TRANSACTION_WIDTH-1: 1]};
         end
     end
 
     // ----------------------------------------------------------------- //
     // Transformation logic
     // ----------------------------------------------------------------- //
-    logic               d_start,    // low  - at the begin of the transaction
-                        d_end,      // high - at the end of the transation
-                        d_parity;   // odd parity: the number of ones in data + parity is odd
-    logic[DATA_W-1: 0]  d_data;
-    logic               error;
+    logic                   d_start;    // low  - at the begin of the transaction
+    logic                   d_end;      // high - at the end of the transation
+    logic                   d_parity;   // odd parity: the number of ones in data + parity is odd
+    logic[DATA_WIDTH-1: 0]  d_data;
+    logic                   error;
 
     always_comb begin
         // Parse the data wire

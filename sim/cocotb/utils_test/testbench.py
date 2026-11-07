@@ -1,4 +1,4 @@
-"""Combined tests for aabb_test, add_saturation, lcg_rand and delayer.
+"""Combined tests for aabb_test, add_saturation, lcg_rand, delayer and num2dec.
 
 One wrapper (``dut.sv``) instantiates all the blocks; each testcase drives only
 the port group belonging to the block it is checking. The blocks are
@@ -67,6 +67,8 @@ async def setup(dut, *, seed: int = SEED):
     dut.next.value = 0
     dut.dl_valid.value = 0
     dut.dl_data.value = 0
+    for name in N2D:
+        n2d_num(dut, name).value = 0
 
     await ClockCycles(dut.clk, 5)
     await FallingEdge(dut.clk)
@@ -940,3 +942,164 @@ async def test_delayer_reset_in_the_middle(dut):
             if k:
                 check(dut, f"delayer {k} valid", dl_out(dut, name)[0], 0,
                       f"{t + 1} clocks after the reset: a sample from before it came out")
+
+
+# --------------------------------------------------------------------------- #
+# num2dec: the output is the decimal digits of the input (modulo 10**digits), WIDTH + 2 clocks later
+# --------------------------------------------------------------------------- #
+
+# instance -> (WIDTH, DEC_COUNT), as in dut.sv
+N2D = {"a": (16, 5), "b": (8, 3), "c": (8, 2), "d": (1, 1)}
+
+
+def n2d_num(dut, name):
+    return getattr(dut, f"n2d_{name}_num")
+
+
+def n2d_dec(dut, name) -> list:
+    """The digits at the output of instance `name`, the least significant one first."""
+    raw = sig_int(getattr(dut, f"n2d_{name}_dec"), f"n2d_{name}_dec")
+    return [(raw >> (4 * i)) & 0xF for i in range(N2D[name][1])]
+
+
+def n2d_model(name, value) -> list:
+    """The expected digits: decimal digits of the value, the higher ones dropped, least significant first."""
+    count = N2D[name][1]
+    return [(value // 10 ** i) % 10 for i in range(count)]
+
+
+def n2d_latency(name) -> int:
+    """Falling edges, after the one at which the input was set, at which the new digits appear."""
+    return N2D[name][0] + 2
+
+
+async def n2d_convert(dut, name, value, old_value):
+    """Set a new number and check that the output holds the digits of `old_value` for the whole conversion
+    and shows the digits of `value` exactly WIDTH + 2 clocks later. Starts and ends at a falling edge."""
+    n2d_num(dut, name).value = value
+    for t in range(1, n2d_latency(name)):
+        await FallingEdge(dut.clk)
+        check(dut, f"num2dec {name}", n2d_dec(dut, name), n2d_model(name, old_value),
+              f"{t} clocks after the input was set to {value}: the output must hold the old number {old_value} until the end")
+    await FallingEdge(dut.clk)
+    check(dut, f"num2dec {name}", n2d_dec(dut, name), n2d_model(name, value),
+          f"{n2d_latency(name)} clocks after the input was set to {value}")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_num2dec_reset_value(dut):
+    """After reset every output is 0, whatever the input was before."""
+    await setup(dut)
+    for name in N2D:
+        check(dut, f"num2dec {name}", n2d_dec(dut, name), [0] * N2D[name][1], "after reset")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_num2dec_known_numbers(dut):
+    """Hand picked numbers: digit carries, zeros inside, the biggest numbers."""
+    await setup(dut)
+    old = 0
+    for value in (1, 9, 10, 99, 100, 101, 199, 5, 50, 0, 255, 128, 64, 4, 6, 123):
+        await n2d_convert(dut, "b", value, old)
+        old = value
+    old = 0
+    for value in (65535, 0, 10000, 9999, 12345, 32768, 40000, 1, 65530):
+        await n2d_convert(dut, "a", value, old)
+        old = value
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_num2dec_exhaustive_8_bit(dut):
+    """All 256 numbers of the 8 bit instance, in the order 0 .. 255 (every one is a change)."""
+    await setup(dut)
+    old = 0
+    for value in range(1, 256):
+        await n2d_convert(dut, "b", value, old)
+        old = value
+
+
+@cocotb.test(timeout_time=20000, timeout_unit="us")
+async def test_num2dec_random_16_bit(dut):
+    """Random 16 bit numbers, and random numbers with few digits (many zeros)."""
+    await setup(dut)
+    rnd = random.Random(SEED)
+    old = 0
+    for i in range(RAND_ITERS // 4):
+        value = rnd.randint(0, 65535) if i % 2 else rnd.randint(0, 10 ** rnd.randint(1, 4))
+        if value == old:
+            continue
+        await n2d_convert(dut, "a", value, old)
+        old = value
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="us")
+async def test_num2dec_truncates_to_the_digits(dut):
+    """A number of more digits than DEC_COUNT is shown modulo 10**DEC_COUNT (2 digits here)."""
+    await setup(dut)
+    old = 0
+    for value in (99, 100, 101, 199, 200, 255, 123, 7, 250):
+        await n2d_convert(dut, "c", value, old)
+        old = value
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_num2dec_one_bit(dut):
+    """WIDTH = 1: the smallest instance, 0 -> 1 -> 0 -> 1."""
+    await setup(dut)
+    old = 0
+    for value in (1, 0, 1, 0):
+        await n2d_convert(dut, "d", value, old)
+        old = value
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def test_num2dec_same_number_is_not_converted(dut):
+    """The same input for many clocks gives a stable output."""
+    await setup(dut)
+    await n2d_convert(dut, "b", 187, 0)
+    for _ in range(40):
+        await FallingEdge(dut.clk)
+        check(dut, "num2dec b", n2d_dec(dut, "b"), n2d_model("b", 187), "the input did not change")
+
+
+@cocotb.test(timeout_time=400, timeout_unit="us")
+async def test_num2dec_input_changes_during_conversion(dut):
+    """A change in the middle of a conversion: the running one finishes (no mixed digits ever appear), then the
+    new number is converted. Every output seen is one of 0, the first and the last number."""
+    await setup(dut)
+    first, last = 237, 58
+    allowed = [n2d_model("b", v) for v in (0, first, last)]
+    for delay in range(0, n2d_latency("b") + 2):
+        n2d_num(dut, "b").value = first
+        for _ in range(delay):
+            await FallingEdge(dut.clk)
+        n2d_num(dut, "b").value = last
+        for _ in range(3 * n2d_latency("b")):
+            await FallingEdge(dut.clk)
+            assert n2d_dec(dut, "b") in allowed, (
+                f"num2dec b shows {n2d_dec(dut, 'b')}, not one of the numbers 0, {first}, {last} "
+                f"(changed after {delay} clocks) [seed={SEED}]")
+        check(dut, "num2dec b", n2d_dec(dut, "b"), n2d_model("b", last), f"the end result, changed after {delay} clocks")
+        # back to 0 for the next round
+        n2d_num(dut, "b").value = 0
+        for _ in range(2 * n2d_latency("b") + 2):
+            await FallingEdge(dut.clk)
+        check(dut, "num2dec b", n2d_dec(dut, "b"), [0, 0, 0], "back to 0")
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def test_num2dec_reset_in_the_middle(dut):
+    """A reset in the middle of a conversion clears the output, and the number that is still at the input is
+    converted again after the reset."""
+    await setup(dut)
+    n2d_num(dut, "b").value = 99
+    for _ in range(4):
+        await FallingEdge(dut.clk)
+    dut.rst.value = 1
+    for _ in range(3):
+        await FallingEdge(dut.clk)
+        check(dut, "num2dec b", n2d_dec(dut, "b"), [0, 0, 0], "in reset")
+    dut.rst.value = 0
+    for _ in range(n2d_latency("b") + 1):
+        await FallingEdge(dut.clk)
+    check(dut, "num2dec b", n2d_dec(dut, "b"), n2d_model("b", 99), "the number is converted again after the reset")

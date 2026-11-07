@@ -228,7 +228,7 @@ module game_renderer
     // ----------------------------------------------------------------- //
     // Picture flag, delayed to the points_overlay output (the layers + points_overlay = PIPE_LATENCY - 1 clocks)
     // ----------------------------------------------------------------- //
-    logic in_render_d;
+    logic in_render_delayed;
 
     delayer #(
         .CLOCKS(PIPE_LATENCY - 1),
@@ -239,7 +239,7 @@ module game_renderer
         .i_valid(1'b1),
         .i_data (in_render),
         .o_valid(),
-        .o_data (in_render_d)
+        .o_data (in_render_delayed)
     );
 
     // ----------------------------------------------------------------- //
@@ -249,7 +249,7 @@ module game_renderer
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_color(pixel_color),
-        .i_valid(pixel_valid & in_render_d),
+        .i_valid(pixel_valid & in_render_delayed),
         .i_night_level(night_level),
 
         .o_r(o_r),

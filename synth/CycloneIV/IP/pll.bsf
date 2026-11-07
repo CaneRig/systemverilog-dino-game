@@ -1,0 +1,84 @@
+/*
+WARNING: Do NOT edit the input and output ports in this file in a text
+editor if you plan to continue editing the block that represents it in
+the Block Editor! File corruption is VERY likely to occur.
+*/
+/*
+Copyright (C) 2022  Intel Corporation. All rights reserved.
+Your use of Intel Corporation's design tools, logic functions 
+and other software and tools, and any partner logic 
+functions, and any output files from any of the foregoing 
+(including device programming or simulation files), and any 
+associated documentation or information are expressly subject 
+to the terms and conditions of the Intel Program License 
+Subscription Agreement, the Intel Quartus Prime License Agreement,
+the Intel FPGA IP License Agreement, or other applicable license
+agreement, including, without limitation, that your use is for
+the sole purpose of programming logic devices manufactured by
+Intel and sold by Intel or its authorized distributors.  Please
+refer to the applicable agreement for further details, at
+https://fpgasoftware.intel.com/eula.
+*/
+(header "symbol" (version "1.2"))
+(symbol
+	(rect 0 0 528 232)
+	(text "pll" (rect 248 0 285 38)(font "Arial" (font_size 10)))
+	(text "inst" (rect 8 202 49 228)(font "Arial" ))
+	(port
+		(pt 0 88)
+		(input)
+		(text "inclk0" (rect 0 0 82 32)(font "Arial" (font_size 8)))
+		(text "inclk0" (rect 4 56 72 87)(font "Arial" (font_size 8)))
+		(line (pt 0 88)(pt 88 88))
+	)
+	(port
+		(pt 0 120)
+		(input)
+		(text "areset" (rect 0 0 89 32)(font "Arial" (font_size 8)))
+		(text "areset" (rect 4 88 78 119)(font "Arial" (font_size 8)))
+		(line (pt 0 120)(pt 88 120))
+	)
+	(port
+		(pt 528 88)
+		(output)
+		(text "c0" (rect 0 0 34 32)(font "Arial" (font_size 8)))
+		(text "c0" (rect 495 56 522 87)(font "Arial" (font_size 8)))
+	)
+	(port
+		(pt 528 120)
+		(output)
+		(text "locked" (rect 0 0 93 32)(font "Arial" (font_size 8)))
+		(text "locked" (rect 445 88 521 119)(font "Arial" (font_size 8)))
+	)
+	(drawing
+		(text "Cyclone IV E" (rect 341 195 810 415)(font "Arial" ))
+		(text "inclk0 frequency: 100.000 MHz" (rect 98 76 506 177)(font "Arial" ))
+		(text "Operation Mode: Normal" (rect 98 103 442 231)(font "Arial" ))
+		(text "Clk " (rect 99 145 230 315)(font "Arial" ))
+		(text "Ratio" (rect 141 145 334 315)(font "Arial" ))
+		(text "Ph (dg)" (rect 199 145 469 315)(font "Arial" ))
+		(text "DC (%)" (rect 276 145 626 315)(font "Arial" ))
+		(text "c0" (rect 106 173 235 371)(font "Arial" ))
+		(text "1/4" (rect 152 173 334 371)(font "Arial" ))
+		(text "0.00" (rect 213 173 469 371)(font "Arial" ))
+		(text "50.00" (rect 285 173 626 371)(font "Arial" ))
+		(line (pt 0 0)(pt 529 0))
+		(line (pt 529 0)(pt 529 233))
+		(line (pt 0 233)(pt 529 233))
+		(line (pt 0 0)(pt 0 233))
+		(line (pt 96 143)(pt 353 143))
+		(line (pt 96 170)(pt 353 170))
+		(line (pt 96 198)(pt 353 198))
+		(line (pt 96 143)(pt 96 198))
+		(line (pt 138 143)(pt 138 198)(line_width 3))
+		(line (pt 196 143)(pt 196 198)(line_width 3))
+		(line (pt 273 143)(pt 273 198)(line_width 3))
+		(line (pt 352 143)(pt 352 198))
+		(line (pt 88 72)(pt 439 72))
+		(line (pt 439 72)(pt 439 215))
+		(line (pt 88 215)(pt 439 215))
+		(line (pt 88 72)(pt 88 215))
+		(line (pt 527 88)(pt 439 88))
+		(line (pt 527 120)(pt 439 120))
+	)
+)

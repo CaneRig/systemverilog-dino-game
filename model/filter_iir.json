@@ -1,0 +1,1 @@
+{"fs": 39062, "sample_width": 12, "sample_fract": 8, "coef_fract": 8, "hp_shift": 6, "hp_guard": 4, "sos": [[82, 82, 0, 1, 0], [256, 418, 256, 172, 162]]}

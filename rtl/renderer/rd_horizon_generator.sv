@@ -6,6 +6,8 @@ import animaiton_keys::*;
 // Everything scrolls left at `i_speed` on every `i_tick`, and horizon tiles that leave the left edge are recycled on the right with a new random shape.
 //
 // - most recycled tiles are flat, the rest are one of two bump variants.
+// - all tiles share ONE `tex_horizon` instance: a `texture_multiplexer` picks, for the current pixel, the tile it falls into (horizontal test only, the texture itself bounds the y range) and hands that tile's origin and variant to the texture.
+// - latency is `MUX_LATENCY + TEX_LATENCY` clocks; the ground is delayed by `MUX_LATENCY` to stay aligned with the horizon.
 //
 // Corner cases:
 // - reset restores all tiles to flat and the ground scroll to zero.
@@ -33,6 +35,11 @@ module rd_horizon_generator(
 
     localparam int HORIZON_Y      = 30;
     localparam int HORIZON_WIDTH  = 64;
+    localparam int HORIZON_HEIGHT = 7;   // not used by the horizontal-only hit test, kept for the multiplexer's parameter
+
+    localparam int INTERSECT_HORIZONTAL = 2;  // texture_multiplexer INTERSECT_MODE
+    localparam int MUX_LATENCY          = 1;  // texture_multiplexer: registered outputs
+    localparam int TEX_LATENCY          = 2;  // tex_* / texture_controller: i_valid -> o_valid
 
     localparam int GROUND_H = 5;
     localparam int GROUND_W = 1024;
@@ -74,6 +81,10 @@ module rd_horizon_generator(
     screen_color    g_color;
     logic           g_trnsp;
 
+    // the horizon goes through the multiplexer first, so the ground waits MUX_LATENCY clocks for it
+    screen_color    g_color_delayed;
+    logic           g_trnsp_delayed;
+
     tex_ground#(
         .TARGET_COLOR(TARGET_COLOR)
     ) u_ground (
@@ -91,6 +102,16 @@ module rd_horizon_generator(
         .o_color(g_color),
         .o_trnsp(g_trnsp)
     );
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) begin
+            g_color_delayed <= SCREEN_COLOR_NONE;
+            g_trnsp_delayed <= 1'b1;
+        end else begin
+            g_color_delayed <= g_color;
+            g_trnsp_delayed <= g_trnsp;
+        end
+    end
 
     // ----------------------------------------------------------------- //
     /// Image sliding logic
@@ -163,53 +184,102 @@ module rd_horizon_generator(
 
     // ----------------------------------------------------------------- //
     /// Rendering 
-    // tiles never overlap so the first (only) opaque one wins
+    // tiles never overlap so the first (only) one containing the pixel wins
     // ----------------------------------------------------------------- //
-    logic        m_valid [TEXTURE_COUNT];
-    screen_color m_color [TEXTURE_COUNT];
-    logic        m_trnsp [TEXTURE_COUNT];
+    logic [TEXTURE_COUNT-1: 0][COORD_WIDTH-1: 0] mux_txs;
+    logic [TEXTURE_COUNT-1: 0][COORD_WIDTH-1: 0] mux_tys;
+    logic [TEXTURE_COUNT-1: 0][$bits(TEX_ANIM_HORIZON)-1: 0] mux_frames;
 
-    genvar I;
-    generate
-        for (I = 0; I < TEXTURE_COUNT; I++) begin : gen_tile
-            tex_horizon#(
-                .TARGET_COLOR(TARGET_COLOR)
-            ) u_tex_h (
-                .i_clk   (i_clk),
-                .i_rst   (i_rst),
-                .i_valid (1'b1),
-
-                .i_px(i_px),
-                .i_py(i_py),
-
-                .i_tx(texture_x[I]),
-                .i_ty(HORIZON_Y_FX),
-
-                .i_frame(tex_ids[I]),
-
-                .o_valid (m_valid[I]),
-                .o_color (m_color[I]),
-                .o_trnsp (m_trnsp[I])
-            );
+    always_comb begin
+        for (int i = 0; i < TEXTURE_COUNT; i++) begin
+            mux_txs[i]    = texture_x[i];
+            mux_tys[i]    = HORIZON_Y_FX;
+            mux_frames[i] = tex_ids[i];
         end
-    endgenerate
+    end
+
+    logic [SCREEN_COORD_WIDTH-1: 0]        sel_px;
+    logic [SCREEN_COORD_WIDTH-1: 0]        sel_py;
+    logic [COORD_WIDTH-1: 0]               sel_tx;
+    logic [COORD_WIDTH-1: 0]               sel_ty;
+    logic [$bits(TEX_ANIM_HORIZON)-1: 0]   sel_frame;
+    logic                                  sel_valid;
+
+    texture_multiplexer #(
+        .OBJECT_COUNT   (TEXTURE_COUNT),
+        .TEX_WIDTH      (HORIZON_WIDTH),
+        .TEX_HEIGHT     (HORIZON_HEIGHT),
+        .FRAME_WIDTH    ($bits(TEX_ANIM_HORIZON)),
+        .INTERSECT_MODE (INTERSECT_HORIZONTAL)
+    ) u_mux (
+        .i_clk    (i_clk),
+        .i_rst    (i_rst),
+
+        .i_px     (i_px),
+        .i_py     (i_py),
+
+        .i_txs    (mux_txs),
+        .i_tys    (mux_tys),
+        .i_frames (mux_frames),
+
+        .o_px     (sel_px),
+        .o_py     (sel_py),
+        .o_tx     (sel_tx),
+        .o_ty     (sel_ty),
+        .o_frame  (sel_frame),
+        .o_valid  (sel_valid)
+    );
+
+    // The only horizon texture
+    logic        m_valid;
+    screen_color m_color;
+    logic        m_trnsp;
+
+    tex_horizon#(
+        .TARGET_COLOR(TARGET_COLOR)
+    ) u_tex_h (
+        .i_clk   (i_clk),
+        .i_rst   (i_rst),
+        .i_valid (1'b1),
+
+        .i_px(sel_px),
+        .i_py(sel_py),
+
+        .i_tx(sel_tx),
+        .i_ty(sel_ty),
+
+        .i_frame(sel_frame),
+
+        .o_valid (m_valid),
+        .o_color (m_color),
+        .o_trnsp (m_trnsp)
+    );
+
+    // "no tile under this pixel" travels next to the texture and masks its output
+    logic [TEX_LATENCY-1: 0] sel_valid_delayed;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) begin
+            sel_valid_delayed <= '0;
+        end else begin
+            sel_valid_delayed <= {sel_valid_delayed, sel_valid};
+        end
+    end
 
     always_comb begin
         o_color = SCREEN_COLOR_NONE;
         o_trnsp = 1'b1;
-        for (int i = 0; i < TEXTURE_COUNT; i++) begin
-            if (!m_trnsp[i]) begin
-                o_color = m_color[i];
-                o_trnsp = 1'b0;
-            end
+        if (sel_valid_delayed[TEX_LATENCY-1] && !m_trnsp) begin
+            o_color = m_color;
+            o_trnsp = 1'b0;
         end
 
-        if(!g_trnsp) begin
-            o_color = g_color;
+        if(!g_trnsp_delayed) begin
+            o_color = g_color_delayed;
             o_trnsp = '1;
         end
     end
 
-    assign o_valid = m_valid[0]; 
+    assign o_valid = m_valid; 
 
 endmodule

@@ -11,10 +11,17 @@ import animaiton_keys::*;
 //     o_night_level = 2**NIGHT_LEVEL_WIDTH-1   full night palette
 //
 // `o_daytime` is the same cycle collapsed to the two discrete themes (it flips at the middle of the ramp).
+//
+// Area: all clouds share ONE `tex_cloud` and all stars ONE `tex_star`.
+// - every cloud (star) lives in its own horizontal band of the sky and respawns only inside it, so two elements of one
+//   kind never overlap. A `texture_band_multiplexer` finds the band of the pixel with constant comparisons and tests
+//   ONE element horizontally, instead of a full hit test per element.
+// - the respawn position is computed straight from the random generator when an element leaves (no registers for it).
+// Latency is `MUX_LATENCY + TEX_LATENCY` clocks; the moon (no multiplexer) is delayed by `MUX_LATENCY` to match.
 // =============================================================================
 
 module rd_sky #(
-    // Phase lengths, in i_tick pulses (the day/night lengths must fit TIMER_W)
+    // Phase lengths, in i_tick pulses (the day/night lengths must fit TIMER_WIDTH)
     parameter int DAY_TICKS      = 1800,
     parameter int NIGHT_TICKS    = 1200,
     // Ticks per night-level step: a full fade takes 255 * STEP_TICKS ticks
@@ -58,7 +65,7 @@ module rd_sky #(
     localparam T_SKY_ELEM_MAX_Y = T_SKY_ELEM_MIN_Y + 128;
     localparam T_STAR_MAX_Y     = T_SKY_ELEM_MIN_Y + 128;
 
-    localparam int TIMER_W      = 16;
+    localparam int TIMER_WIDTH  = 16;
     localparam int LEVEL_MAX    = (1 << NIGHT_LEVEL_WIDTH) - 1;
 
     localparam int MOON_X       = 400;
@@ -74,19 +81,32 @@ module rd_sky #(
     localparam int SPAWN_X      = SCREEN_WIDTH;
     localparam int SPAWN_JITTER = 128;
 
+    localparam int CLOUD_H      = 13;
+    localparam int STAR_H       = 9;
+
+    // The sky between T_SKY_ELEM_MIN_Y and T_SKY_ELEM_MAX_Y is cut into one band per cloud / star
+    localparam int CLOUD_BAND_H   = (T_SKY_ELEM_MAX_Y - T_SKY_ELEM_MIN_Y) / CLOUD_COUNT;
+    localparam int STAR_BAND_H    = (T_STAR_MAX_Y - T_SKY_ELEM_MIN_Y) / STAR_COUNT;
+
+    localparam int TEX_LATENCY    = 2;  // tex_* / texture_controller: i_valid -> o_valid
+
     localparam logic [COORD_WIDTH-1: 0] BORDER_FX = NO_RENDER_X_BORDERS_COORD;
 
     initial begin
-        assert (DAY_TICKS >= 1 && DAY_TICKS < (1 << TIMER_W))
-            else $error("DAY_TICKS (%0d) must be in [1, %0d)", DAY_TICKS, 1 << TIMER_W);
-        assert (NIGHT_TICKS >= 1 && NIGHT_TICKS < (1 << TIMER_W))
-            else $error("NIGHT_TICKS (%0d) must be in [1, %0d)", NIGHT_TICKS, 1 << TIMER_W);
-        assert (STEP_TICKS >= 1 && STEP_TICKS < (1 << TIMER_W))
-            else $error("STEP_TICKS (%0d) must be in [1, %0d)", STEP_TICKS, 1 << TIMER_W);
+        assert (DAY_TICKS >= 1 && DAY_TICKS < (1 << TIMER_WIDTH))
+            else $error("DAY_TICKS (%0d) must be in [1, %0d)", DAY_TICKS, 1 << TIMER_WIDTH);
+        assert (NIGHT_TICKS >= 1 && NIGHT_TICKS < (1 << TIMER_WIDTH))
+            else $error("NIGHT_TICKS (%0d) must be in [1, %0d)", NIGHT_TICKS, 1 << TIMER_WIDTH);
+        assert (STEP_TICKS >= 1 && STEP_TICKS < (1 << TIMER_WIDTH))
+            else $error("STEP_TICKS (%0d) must be in [1, %0d)", STEP_TICKS, 1 << TIMER_WIDTH);
         assert (SHOW_LEVEL <= LEVEL_MAX)
             else $error("SHOW_LEVEL (%0d) is above the max night level (%0d)", SHOW_LEVEL, LEVEL_MAX);
         assert (T_SKY_ELEM_MAX_Y > T_SKY_ELEM_MIN_Y && T_STAR_MAX_Y > T_SKY_ELEM_MIN_Y)
             else $error("sky element y ranges are empty");
+        assert (CLOUD_BAND_H >= CLOUD_H)
+            else $error("CLOUD_BAND_H (%0d) is lower than a cloud (%0d)", CLOUD_BAND_H, CLOUD_H);
+        assert (STAR_BAND_H >= STAR_H)
+            else $error("STAR_BAND_H (%0d) is lower than a star (%0d)", STAR_BAND_H, STAR_H);
     end
 
     // ----------------------------------------------------------------- //
@@ -95,7 +115,7 @@ module rd_sky #(
     typedef enum logic[1: 0] { PH_DAY, PH_DUSK, PH_NIGHT, PH_DAWN } phase_t;
 
     phase_t                          phase;
-    logic [TIMER_W-1: 0]             timer;
+    logic [TIMER_WIDTH-1: 0]         timer;
     logic [NIGHT_LEVEL_WIDTH-1: 0]   level;
     logic [2: 0]                     moon_phase;
 
@@ -113,7 +133,7 @@ module rd_sky #(
                         timer      <= '0;
                         moon_phase <= moon_phase + 3'd1; // a new moon for each night
                     end else begin
-                        timer <= timer + TIMER_W'(1);
+                        timer <= timer + TIMER_WIDTH'(1);
                     end
                 end
 
@@ -123,7 +143,7 @@ module rd_sky #(
                         level <= level + NIGHT_LEVEL_WIDTH'(1);
                         if (int'(level) == LEVEL_MAX - 1) phase <= PH_NIGHT;
                     end else begin
-                        timer <= timer + TIMER_W'(1);
+                        timer <= timer + TIMER_WIDTH'(1);
                     end
                 end
 
@@ -132,7 +152,7 @@ module rd_sky #(
                         phase <= PH_DAWN;
                         timer <= '0;
                     end else begin
-                        timer <= timer + TIMER_W'(1);
+                        timer <= timer + TIMER_WIDTH'(1);
                     end
                 end
 
@@ -142,7 +162,7 @@ module rd_sky #(
                         level <= level - NIGHT_LEVEL_WIDTH'(1);
                         if (int'(level) == 1) phase <= PH_DAY;
                     end else begin
-                        timer <= timer + TIMER_W'(1);
+                        timer <= timer + TIMER_WIDTH'(1);
                     end
                 end
             endcase
@@ -170,36 +190,22 @@ module rd_sky #(
         .o_value (rnd_raw)
     );
 
-    // y in [lo, lo + range), spread by element index so elements that respawn
-    // on the same tick don't land on the same row
-    function automatic logic [COORD_WIDTH-1: 0] rand_y(input logic [7: 0] r, input int idx,
-                                                       input int lo, input int range);
-        rand_y = COORD_WIDTH'(lo + int'((int'(r) + idx * 53) % range)) << FRACTIONAL_PART_WIDTH;
+    // y of element `idx` of a kind, random inside of its own band: the whole sprite stays in the band
+    // ((r * range) >> 8 is uniform over [0, range) for an 8 bit r)
+    function automatic logic [COORD_WIDTH-1: 0] band_y(input logic [7: 0] r, input int idx,
+                                                       input int band_h, input int sprite_h);
+        band_y = COORD_WIDTH'(T_SKY_ELEM_MIN_Y + idx * band_h
+                              + ((int'(r) * (band_h - sprite_h + 1)) >> 8)) << FRACTIONAL_PART_WIDTH;
     endfunction
 
     function automatic logic [COORD_WIDTH-1: 0] rand_x(input logic [7: 0] r, input int idx);
         rand_x = COORD_WIDTH'(SPAWN_X + int'((int'(r) + idx * 29) % SPAWN_JITTER)) << FRACTIONAL_PART_WIDTH;
     endfunction
 
-    // Timing: the generator's seed only changes on a tick, but the respawn positions are
-    // modulo / add logic on that seed. They are registered here (one clock after the seed
-    // moves), so the drift update below starts from flip-flops instead of from the seed through
-    // the modulo. The same is done for the "fully left of the border" tests further down. The
-    // next i_tick must therefore come at least 2 clocks after the previous one (a held-high
-    // i_tick is not supported); a game tick is ~60 Hz.
-    logic [COORD_WIDTH-1: 0] rnd_x  [STAR_COUNT];        // respawn x of element i
-    logic [COORD_WIDTH-1: 0] rnd_cy [CLOUD_COUNT];       // respawn y of cloud i
-    logic [COORD_WIDTH-1: 0] rnd_sy [STAR_COUNT];        // respawn y of star i
-
-    always_ff @(posedge i_clk) begin
-        for (int i = 0; i < STAR_COUNT; i++) begin
-            rnd_x[i]  <= rand_x(rnd_raw[23 -: 8], i);
-            rnd_sy[i] <= rand_y(rnd_raw[31 -: 8], i, T_SKY_ELEM_MIN_Y, T_STAR_MAX_Y - T_SKY_ELEM_MIN_Y);
-        end
-        for (int i = 0; i < CLOUD_COUNT; i++) begin
-            rnd_cy[i] <= rand_y(rnd_raw[31 -: 8], i, T_SKY_ELEM_MIN_Y, T_SKY_ELEM_MAX_Y - T_SKY_ELEM_MIN_Y);
-        end
-    end
+    // The respawn positions are taken straight from the generator (`rnd_raw` only moves on a tick, together with the
+    // element update, so an element always sees the value of the tick it is respawned at): a 7 bit add of a constant,
+    // nothing is registered for them. The "fully left of the border" tests are registered below, so the next i_tick
+    // must come at least 1 clock after the previous one; a game tick is ~60 Hz.
 
     // ----------------------------------------------------------------- //
     // Moon cycle and render
@@ -231,6 +237,19 @@ module rd_sky #(
         .o_trnsp(moon_trnsp)
     );
 
+    // the clouds / stars go through the multiplexer first (1 clock): the moon waits for them
+    logic moon_trnsp_delayed, moon_valid_delayed;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) begin
+            moon_trnsp_delayed <= 1'b1;
+            moon_valid_delayed <= 1'b0;
+        end else begin
+            moon_trnsp_delayed <= moon_trnsp;
+            moon_valid_delayed <= moon_valid;
+        end
+    end
+
     // ----------------------------------------------------------------- //
     // Clouds drift and render
     // ----------------------------------------------------------------- //
@@ -248,20 +267,19 @@ module rd_sky #(
     end
 
     localparam CLOUD_X_SPACING = 512 / CLOUD_COUNT;
-    localparam CLOUD_Y_SPACING = (T_SKY_ELEM_MAX_Y - T_SKY_ELEM_MIN_Y) / CLOUD_COUNT;
 
     always_ff @(posedge i_clk) begin
         if (i_rst) begin
             for (int i = 0; i < CLOUD_COUNT; i++) begin
                 cloud_x[i] <= COORD_WIDTH'(NO_RENDER_X_BORDERS + 60 + i * CLOUD_X_SPACING) << FRACTIONAL_PART_WIDTH;
-                cloud_y[i] <= COORD_WIDTH'(T_SKY_ELEM_MIN_Y + i * CLOUD_Y_SPACING) << FRACTIONAL_PART_WIDTH;
+                cloud_y[i] <= COORD_WIDTH'(T_SKY_ELEM_MIN_Y + i * CLOUD_BAND_H) << FRACTIONAL_PART_WIDTH; // top of its band
             end
         end else if (i_tick) begin
             for (int i = 0; i < CLOUD_COUNT; i++) begin
                 // fully inside the hidden left border: send it back to the right
                 if (cloud_gone[i]) begin
-                    cloud_x[i] <= rnd_x[i];
-                    cloud_y[i] <= rnd_cy[i];
+                    cloud_x[i] <= rand_x(rnd_raw[23 -: 8], i);
+                    cloud_y[i] <= band_y(rnd_raw[31 -: 8], i, CLOUD_BAND_H, CLOUD_H);
                 end else begin
                     cloud_x[i] <= cloud_x[i] - cloud_dx;
                 end
@@ -269,40 +287,85 @@ module rd_sky #(
         end
     end
 
-    logic        cloud_valid [CLOUD_COUNT];
-    screen_color cloud_color [CLOUD_COUNT];
-    logic        cloud_trnsp [CLOUD_COUNT];
+    logic [CLOUD_COUNT-1: 0][COORD_WIDTH-1: 0] cloud_txs;
+    logic [CLOUD_COUNT-1: 0][COORD_WIDTH-1: 0] cloud_tys;
+    logic [CLOUD_COUNT-1: 0][0: 0]             cloud_frames;   // single frame, the multiplexer wants a width
 
-    genvar gc;
-    generate
-        for (gc = 0; gc < CLOUD_COUNT; gc++) begin : gen_cloud
-            tex_cloud #(
-                .TARGET_COLOR(CLOUD_COLOR)
-            ) u_cloud (
-                .i_clk(i_clk),
-                .i_rst(i_rst),
-
-                .i_valid('1),
-
-                .i_px(i_px),
-                .i_py(i_py),
-
-                .i_tx(cloud_x[gc]),
-                .i_ty(cloud_y[gc]),
-
-                .o_valid(cloud_valid[gc]),
-                .o_color(cloud_color[gc]),
-                .o_trnsp(cloud_trnsp[gc])
-            );
+    always_comb begin
+        for (int i = 0; i < CLOUD_COUNT; i++) begin
+            cloud_txs[i]    = cloud_x[i];
+            cloud_tys[i]    = cloud_y[i];
+            cloud_frames[i] = 1'b0;
         end
-    endgenerate
+    end
+
+    logic [SCREEN_COORD_WIDTH-1: 0] cloud_sel_px, cloud_sel_py;
+    logic [COORD_WIDTH-1: 0]        cloud_sel_tx, cloud_sel_ty;
+    logic [0: 0]                    cloud_sel_frame;
+    logic                           cloud_sel_valid;
+
+    texture_band_multiplexer #(
+        .OBJECT_COUNT (CLOUD_COUNT),
+        .BAND_LO      (T_SKY_ELEM_MIN_Y),
+        .BAND_H       (CLOUD_BAND_H),
+        .TEX_WIDTH    (CLOUD_W),
+        .FRAME_WIDTH  (1)
+    ) u_cloud_mux (
+        .i_clk    (i_clk),
+        .i_rst    (i_rst),
+
+        .i_px     (i_px),
+        .i_py     (i_py),
+
+        .i_txs    (cloud_txs),
+        .i_tys    (cloud_tys),
+        .i_frames (cloud_frames),
+
+        .o_px     (cloud_sel_px),
+        .o_py     (cloud_sel_py),
+        .o_tx     (cloud_sel_tx),
+        .o_ty     (cloud_sel_ty),
+        .o_frame  (cloud_sel_frame),
+        .o_valid  (cloud_sel_valid)
+    );
+
+    logic        cloud_valid;
+    screen_color cloud_color;
+    logic        cloud_trnsp;
+
+    tex_cloud #(
+        .TARGET_COLOR(CLOUD_COLOR)
+    ) u_cloud (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+
+        .i_valid('1),
+
+        .i_px(cloud_sel_px),
+        .i_py(cloud_sel_py),
+
+        .i_tx(cloud_sel_tx),
+        .i_ty(cloud_sel_ty),
+
+        .o_valid(cloud_valid),
+        .o_color(cloud_color),
+        .o_trnsp(cloud_trnsp)
+    );
+
+    // "a cloud is under this pixel" travels next to the texture and masks its output
+    logic [TEX_LATENCY-1: 0] cloud_hit_delayed;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) cloud_hit_delayed <= '0;
+        else       cloud_hit_delayed <= {cloud_hit_delayed, cloud_sel_valid};
+    end
 
     // ----------------------------------------------------------------- //
     // Stars drift and render
     // ----------------------------------------------------------------- //
-    logic [COORD_WIDTH-1: 0] star_x [STAR_COUNT];
-    logic [COORD_WIDTH-1: 0] star_y [STAR_COUNT];
-    logic [COORD_WIDTH-1: 0] star_dx;
+    logic [COORD_WIDTH-1: 0]      star_x [STAR_COUNT];
+    logic [COORD_WIDTH-1: 0]      star_y [STAR_COUNT];
+    logic [COORD_WIDTH-1: 0]      star_dx;
     logic [STAR_TWINKLE_BIT+1: 0] star_anim;
 
     assign star_dx = COORD_WIDTH'(i_speed >> STAR_SPEED_SHIFT);
@@ -318,14 +381,14 @@ module rd_sky #(
             star_anim <= '0;
             for (int i = 0; i < STAR_COUNT; i++) begin
                 star_x[i] <= COORD_WIDTH'(NO_RENDER_X_BORDERS + 20 + i * (512 / STAR_COUNT)) << FRACTIONAL_PART_WIDTH;
-                star_y[i] <= rand_y(8'(i * 41), i, T_SKY_ELEM_MIN_Y, T_STAR_MAX_Y - T_SKY_ELEM_MIN_Y);
+                star_y[i] <= band_y(8'(i * 41), i, STAR_BAND_H, STAR_H);
             end
         end else if (i_tick) begin
             star_anim <= star_anim + 1'b1;
             for (int i = 0; i < STAR_COUNT; i++) begin
                 if (star_gone[i]) begin
-                    star_x[i] <= rnd_x[i];
-                    star_y[i] <= rnd_sy[i];
+                    star_x[i] <= rand_x(rnd_raw[23 -: 8], i);
+                    star_y[i] <= band_y(rnd_raw[31 -: 8], i, STAR_BAND_H, STAR_H);
                 end else begin
                     star_x[i] <= star_x[i] - star_dx;
                 end
@@ -333,39 +396,80 @@ module rd_sky #(
         end
     end
 
-    logic        star_valid [STAR_COUNT];
-    screen_color star_color [STAR_COUNT];
-    logic        star_trnsp [STAR_COUNT];
+    logic [STAR_COUNT-1: 0][COORD_WIDTH-1: 0] star_txs;
+    logic [STAR_COUNT-1: 0][COORD_WIDTH-1: 0] star_tys;
+    logic [STAR_COUNT-1: 0][1: 0]             star_frames;
 
-    genvar gs;
-    generate
-        for (gs = 0; gs < STAR_COUNT; gs++) begin : gen_star
+    always_comb begin
+        for (int i = 0; i < STAR_COUNT; i++) begin
+            star_txs[i]    = star_x[i];
+            star_tys[i]    = star_y[i];
             // every star twinkles out of step with its neighbours
-            logic [1: 0] frame;
-            assign frame = star_anim[STAR_TWINKLE_BIT +: 2] + 2'(gs);
-
-            tex_star #(
-                .TARGET_COLOR(STAR_COLOR)
-            ) u_star (
-                .i_clk(i_clk),
-                .i_rst(i_rst),
-
-                .i_valid('1),
-
-                .i_px(i_px),
-                .i_py(i_py),
-
-                .i_tx(star_x[gs]),
-                .i_ty(star_y[gs]),
-
-                .i_frame(frame),
-
-                .o_valid(star_valid[gs]),
-                .o_color(star_color[gs]),
-                .o_trnsp(star_trnsp[gs])
-            );
+            star_frames[i] = star_anim[STAR_TWINKLE_BIT +: 2] + 2'(i);
         end
-    endgenerate
+    end
+
+    logic [SCREEN_COORD_WIDTH-1: 0] star_sel_px, star_sel_py;
+    logic [COORD_WIDTH-1: 0]        star_sel_tx, star_sel_ty;
+    logic [1: 0]                    star_sel_frame;
+    logic                           star_sel_valid;
+
+    texture_band_multiplexer #(
+        .OBJECT_COUNT (STAR_COUNT),
+        .BAND_LO      (T_SKY_ELEM_MIN_Y),
+        .BAND_H       (STAR_BAND_H),
+        .TEX_WIDTH    (STAR_W),
+        .FRAME_WIDTH  (2)
+    ) u_star_mux (
+        .i_clk    (i_clk),
+        .i_rst    (i_rst),
+
+        .i_px     (i_px),
+        .i_py     (i_py),
+
+        .i_txs    (star_txs),
+        .i_tys    (star_tys),
+        .i_frames (star_frames),
+
+        .o_px     (star_sel_px),
+        .o_py     (star_sel_py),
+        .o_tx     (star_sel_tx),
+        .o_ty     (star_sel_ty),
+        .o_frame  (star_sel_frame),
+        .o_valid  (star_sel_valid)
+    );
+
+    logic        star_valid;
+    screen_color star_color;
+    logic        star_trnsp;
+
+    tex_star #(
+        .TARGET_COLOR(STAR_COLOR)
+    ) u_star (
+        .i_clk(i_clk),
+        .i_rst(i_rst),
+
+        .i_valid('1),
+
+        .i_px(star_sel_px),
+        .i_py(star_sel_py),
+
+        .i_tx(star_sel_tx),
+        .i_ty(star_sel_ty),
+
+        .i_frame(star_sel_frame),
+
+        .o_valid(star_valid),
+        .o_color(star_color),
+        .o_trnsp(star_trnsp)
+    );
+
+    logic [TEX_LATENCY-1: 0] star_hit_delayed;
+
+    always_ff @(posedge i_clk) begin
+        if (i_rst) star_hit_delayed <= '0;
+        else       star_hit_delayed <= {star_hit_delayed, star_sel_valid};
+    end
 
     // ----------------------------------------------------------------- //
     // Combine all and render
@@ -376,27 +480,21 @@ module rd_sky #(
         o_color = SCREEN_COLOR_NONE;
         o_trnsp = 1'b1;
 
-        if (show_night) begin
-            for (int i = 0; i < STAR_COUNT; i++) begin
-                if (!star_trnsp[i]) begin
-                    o_color = STAR_COLOR;
-                    o_trnsp = 1'b0;
-                end
-            end
+        if (show_night && star_hit_delayed[TEX_LATENCY-1] && !star_trnsp) begin
+            o_color = STAR_COLOR;
+            o_trnsp = 1'b0;
         end
 
-        for (int i = 0; i < CLOUD_COUNT; i++) begin
-            if (!cloud_trnsp[i]) begin
-                o_color = CLOUD_COLOR;
-                o_trnsp = 1'b0;
-            end
+        if (cloud_hit_delayed[TEX_LATENCY-1] && !cloud_trnsp) begin
+            o_color = CLOUD_COLOR;
+            o_trnsp = 1'b0;
         end
 
-        if (show_night && !moon_trnsp) begin
+        if (show_night && !moon_trnsp_delayed) begin
             o_color = MOON_COLOR;
             o_trnsp = 1'b0;
         end
     end
 
-    assign o_valid = moon_valid & cloud_valid[0] & star_valid[0];
+    assign o_valid = moon_valid_delayed & cloud_valid & star_valid;
 endmodule

@@ -6,7 +6,7 @@ import dino_pkg::*;
 // =============================================================================
 
 module collision_tester#(
-    parameter OBJECT_COUNT
+    parameter int OBJECT_COUNT
 ) (
         input i_clk,
         input i_rst,

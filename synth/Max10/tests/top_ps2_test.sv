@@ -63,10 +63,10 @@ module top_ps2_test (
     logic pll_clk;
 	 
     pll u_pll(
-        .inclk0 (  i_clk  ),
-        .areset (  1'b0   ),
+        .inclk0 (  MAX10_CLK1_50 ),
+        .areset (  1'b0          ),
     
-        .c0     ( pll_clk )
+        .c0     ( pll_clk        )
     );
 
     // ----------------------------------------------------------------- //

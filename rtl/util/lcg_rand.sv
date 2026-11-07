@@ -13,9 +13,9 @@
 
 module lcg_rand #(
     // Numerical Recipes ranqd1, Chapter 7.1, §An Even Quicker Generator, Eq. 7.1.6 parameters from Knuth and H. W. Lewis
-    parameter   MULT = 1664525,
-                INCR = 1013904223,
-                INIT = 1 // generator start o_value
+    parameter int MULT = 1664525,
+              int INCR = 1013904223,
+              int INIT = 1 // generator start o_value
 ) (
     input i_clk,
     input i_rst,

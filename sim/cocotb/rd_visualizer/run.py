@@ -33,7 +33,8 @@ def sources() -> list[str]:
     rtl = ROOT / "rtl"
     pkgs = [rtl / "pkgs" / "dino_pkg.sv"]
     pkgs += sorted(p for p in (rtl / "pkgs").glob("*.sv") if p not in pkgs)
-    files = pkgs + [rtl / "util" / "lcg_rand.sv", rtl / "renderer" / "texture_controller.sv"]
+    files = pkgs + [rtl / "util" / "lcg_rand.sv", rtl / "renderer" / "texture_controller.sv",
+                      rtl / "renderer" / "texture_multiplexer.sv", rtl / "renderer" / "texture_band_multiplexer.sv"]
     files += sorted((rtl / "renderer" / "textures").rglob("*.sv"))
     files += sorted((rtl / "renderer").glob("rd_*.sv"))
     return [rel(f) for f in files]

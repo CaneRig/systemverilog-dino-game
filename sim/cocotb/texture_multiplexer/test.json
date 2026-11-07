@@ -1,0 +1,8 @@
+{
+  "description": "texture_multiplexer (AABB / vertical-only / horizontal-only) and texture_band_multiplexer (row-band select + one horizontal test): hit tests, signed + fractional origins, priority, registered outputs",
+  "sources": [
+    "rtl/pkgs/dino_pkg.sv",
+    "rtl/renderer/texture_multiplexer.sv",
+    "rtl/renderer/texture_band_multiplexer.sv"
+  ]
+}

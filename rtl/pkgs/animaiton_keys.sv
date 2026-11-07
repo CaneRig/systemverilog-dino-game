@@ -59,6 +59,14 @@ package animaiton_keys;
     
 
 
+    // ptero
+    typedef enum logic[0: 0] {
+        TEX_ANIM_PTERO_PTERO_1 = 1'd0,
+        TEX_ANIM_PTERO_PTERO_2 = 1'd1
+    } TEX_ANIM_PTERO;
+    
+
+
     // star
     typedef enum logic[1: 0] {
         TEX_ANIM_STAR_0 = 2'd0,
@@ -66,6 +74,33 @@ package animaiton_keys;
         TEX_ANIM_STAR_2 = 2'd2
     } TEX_ANIM_STAR;
     
+
+
+    // character
+    typedef enum logic[3: 0] {
+        TEX_ANIM_CHARACTER_A = 4'd0,
+        TEX_ANIM_CHARACTER_delayed = 4'd1,
+        TEX_ANIM_CHARACTER_E = 4'd2,
+        TEX_ANIM_CHARACTER_G = 4'd3,
+        TEX_ANIM_CHARACTER_M = 4'd4,
+        TEX_ANIM_CHARACTER_O = 4'd5,
+        TEX_ANIM_CHARACTER_P = 4'd6,
+        TEX_ANIM_CHARACTER_R = 4'd7,
+        TEX_ANIM_CHARACTER_S = 4'd8,
+        TEX_ANIM_CHARACTER_U = 4'd9,
+        TEX_ANIM_CHARACTER_V = 4'd10
+    } TEX_ANIM_CHARACTER;
+    
+
+
+    // overlay_icon
+    typedef enum logic[0: 0] {
+        TEX_ANIM_OVERLAY_ICON_LOOP  = 1'd0,
+        TEX_ANIM_OVERLAY_ICON_PAUSE = 1'd1
+    } TEX_ANIM_OVERLAY_ICON;
+    
+
+
     // cacti
     typedef enum logic[2: 0] {
         TEX_ANIM_CACTI_SMALL_X1 = 3'd0,
@@ -74,7 +109,6 @@ package animaiton_keys;
         TEX_ANIM_CACTI_LARGE_X2 = 3'd3,
         TEX_ANIM_CACTI_LARGE_X3 = 3'd4
     } TEX_ANIM_CACTI;
-    
     
 endpackage
     

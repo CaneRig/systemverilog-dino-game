@@ -33,14 +33,14 @@ module rd_dino (
     // ----------------------------------------------------------------- //
     // Parameters
     // ----------------------------------------------------------------- //
-    localparam TIMER_TICK_W = 10;
+    localparam TIMER_TICK_WIDTH = 10;
 
     // ----------------------------------------------------------------- //
     // Renderer unpack
     // ----------------------------------------------------------------- //
     logic[TEXTURE_WIDTH-1: 0] dino_itex;
-    logic[COORD_WIDTH-1: 0]   dino_x;
-    logic[COORD_WIDTH-1: 0]   dino_y;
+    logic[COORD_WIDTH  -1: 0]   dino_x;
+    logic[COORD_WIDTH  -1: 0]   dino_y;
 
     assign dino_x       = i_dino_render.x;
     assign dino_y       = i_dino_render.y;
@@ -49,7 +49,7 @@ module rd_dino (
     // ----------------------------------------------------------------- //
     // Texture blink
     // ----------------------------------------------------------------- //
-    logic[TIMER_TICK_W-1: 0] ttick_count;
+    logic[TIMER_TICK_WIDTH-1: 0] ttick_count;
     wire blink_tick;
     wire leg_tick;
 
@@ -57,7 +57,7 @@ module rd_dino (
         if(i_rst) begin
             ttick_count <= '0;
         end else if(i_tick && i_game_state!=GAME_PAUSED && i_game_state!=GAME_GAMEOVER) begin
-            ttick_count <= ttick_count + TIMER_TICK_W'(1);
+            ttick_count <= ttick_count + TIMER_TICK_WIDTH'(1);
         end
     end
 

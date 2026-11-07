@@ -17,12 +17,13 @@ module score_counter
     input i_clk,
     input i_rst,
     input i_tick,
+    
     input game_state_t i_gamestate,
 
     output logic [SCORE_WIDTH-1: 0] o_score,
     output logic [SCORE_WIDTH-1: 0] o_hiscore,
 
-    output                  o_au_reached
+    output o_au_reached
 );
 
     logic[SCORE_WIDTH-1: 0] current_score;
@@ -51,10 +52,10 @@ module score_counter
     // -------------------------------------------------------------------------
     // Score update timer
     // -------------------------------------------------------------------------
-    localparam TIMER_W = $clog2(TICKS_PER_SCORE);
+    localparam TIMER_WIDTH = $clog2(TICKS_PER_SCORE);
 
-    logic[TIMER_W-1: 0] timer;
-    logic               next_trigger;
+    logic[TIMER_WIDTH-1: 0] timer;
+    logic                   next_trigger;
 
     always_ff @(posedge i_clk) begin
         if(i_rst) begin
@@ -63,11 +64,11 @@ module score_counter
             if(next_trigger)
                 timer <= 0;
             else
-                timer <= timer + TIMER_W'(1);
+                timer <= timer + TIMER_WIDTH'(1);
         end
     end
 
-    assign next_trigger = timer == TIMER_W'(TICKS_PER_SCORE);
+    assign next_trigger = timer == TIMER_WIDTH'(TICKS_PER_SCORE);
 
     // -------------------------------------------------------------------------
     // Register
